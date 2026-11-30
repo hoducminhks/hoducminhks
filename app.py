@@ -82,14 +82,22 @@ DIEM: 1.5
 NHANXET: Nhận xét ngắn gọn ý đúng và ý thiếu"""
         res = None
         last_err = None
-        for attempt in range(5):
+        # Xoay vòng nhiều mô hình để tránh lỗi 503 quá tải vào giờ cao điểm
+        models_pool = [
+            "gemini-2.5-flash",
+            "gemini-2.0-flash",
+            "gemini-3.8-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-2.0-flash-lite"
+        ]
+        for attempt, m_name in enumerate(models_pool):
             try:
-                res = client.models.generate_content(model="gemini-3.8-flash", contents=prompt)
+                res = client.models.generate_content(model=m_name, contents=prompt)
                 if res and res.text:
                     break
             except Exception as err:
                 last_err = err
-                time.sleep(3 + attempt * 2)
+                time.sleep(1.5 + attempt)
         if res is None or not res.text:
             raise last_err
         txt = res.text.strip()
@@ -102,7 +110,7 @@ NHANXET: Nhận xét ngắn gọn ý đúng và ý thiếu"""
                     sc = min(float(max_s), max(0.0, float(v.replace(",", "."))))
                 elif k == "NHANXET":
                     fb = v
-        time.sleep(1)
+        time.sleep(0.5)
         return sc, fb
     except Exception as e:
         return 0.0, f"Lỗi AI: {e}"
