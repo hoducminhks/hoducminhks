@@ -152,181 +152,202 @@ st.sidebar.title("🎓 Menu Hệ Thống")
 role = st.sidebar.radio("Chọn vai trò:", ["Học sinh làm bài", "Giáo viên quản lý"])
 
 if role == "Giáo viên quản lý":
-    st.title("👩‍🏫 Khu Vực Giáo Viên")
-    t1, t2, t3, t4 = st.tabs(["1. Lớp & HS", "2. Tạo & Nạp Đề", "3. Sửa Đề", "4. Bảng Điểm & PDF"])
-    
-    with t1:
-        c_l1, c_l2 = st.columns(2)
-        c_l1.text_input("Tên lớp (VD: 7A1):", key="in_lop")
-        c_l2.text_input("Mật khẩu khởi tạo cho lớp:", placeholder="Mặc định: 123456", key="in_mk")
-        st.text_area("Danh sách học sinh (mỗi tên 1 dòng):", key="in_ds")
-        st.button("Lưu danh sách lớp", on_click=save_class, type="primary")
-        if st.session_state.get("msg"):
-            st.success(st.session_state["msg"])
-            st.session_state["msg"] = ""
-        st.divider()
-        df_all = pd.read_csv("students.csv", dtype=str)
-        if not df_all.empty:
-            lop_c = st.selectbox("Chọn lớp để Sửa / Thêm / Xóa / Reset mật khẩu:", sorted(df_all["Lop"].unique()))
-            df_l = df_all[df_all["Lop"] == lop_c].reset_index(drop=True)
-            cr1, cr2 = st.columns([3, 1])
-            mk_reset = cr1.text_input("Mật khẩu mới để Reset cả lớp:", value="123456", key=f"rst_{lop_c}")
-            if cr2.button("🔄 Reset MK cả lớp"):
-                df_all.loc[df_all["Lop"] == lop_c, "MatKhau"] = mk_reset.strip()
-                df_all.to_csv("students.csv", index=False)
-                st.success(f"Đã đặt lại mật khẩu lớp {lop_c} thành '{mk_reset}'!")
+    if "teacher_auth" not in st.session_state:
+        st.session_state.teacher_auth = False
+
+    if not st.session_state.teacher_auth:
+        st.title("🔒 Xác thực Quyền Giáo Viên")
+        st.info("Khu vực này được bảo vệ để tránh học sinh xem đáp án hoặc chỉnh sửa điểm số.")
+        t_pass = st.text_input("Nhập mật khẩu Giáo viên:", type="password")
+        if st.button("🔓 Đăng nhập Quản trị", type="primary"):
+            real_t_pass = str(st.secrets.get("TEACHER_PASSWORD", "admin123")).strip()
+            if t_pass.strip() == real_t_pass:
+                st.session_state.teacher_auth = True
                 st.rerun()
+            else:
+                st.error("❌ Mật khẩu Giáo viên không chính xác!")
+    else:
+        col_hd1, col_hd2 = st.columns([4, 1])
+        col_hd1.title("👩‍🏫 Khu Vực Quản Trị Giáo Viên")
+        if col_hd2.button("🔒 Khóa / Đăng xuất"):
+            st.session_state.teacher_auth = False
+            st.rerun()
 
-            ed_df = st.data_editor(df_l[["HoTen", "MatKhau"]], num_rows="dynamic", use_container_width=True, key=f"ed_{lop_c}")
-            c1, c2 = st.columns(2)
-            if c1.button("💾 Lưu thay đổi lớp", type="primary"):
-                df_o = df_all[df_all["Lop"] != lop_c]
-                ed_clean = ed_df.dropna(subset=["HoTen"]).copy()
-                ed_clean["HoTen"] = ed_clean["HoTen"].astype(str).str.strip()
-                ed_clean = ed_clean[ed_clean["HoTen"] != ""]
-                ed_clean["MatKhau"] = ed_clean["MatKhau"].fillna("123456").astype(str).str.strip()
-                ed_clean["Lop"] = lop_c
-                pd.concat([df_o, ed_clean[["Lop", "HoTen", "MatKhau"]]], ignore_index=True).to_csv("students.csv", index=False)
-                st.success("Đã lưu danh sách và mật khẩu!")
-                st.rerun()
-            if c2.button(f"🗑️ Xóa lớp {lop_c}"):
-                df_all[df_all["Lop"] != lop_c].to_csv("students.csv", index=False)
-                st.rerun()
-    with t2:
-        col_ex1, col_ex2 = st.columns([3, 1])
-        ex_name = col_ex1.text_input("Tên bài kiểm tra:")
-        ex_time = col_ex2.number_input("Thời gian (phút):", min_value=1, max_value=180, value=15)
-        if "tmp_q" not in st.session_state:
-            st.session_state.tmp_q = []
-
-        # NẠP ĐỀ TỪ FILE WORD HOẶC EXCEL
-        with st.expander("📂 Nạp nhanh đề thi & đáp án từ file Word (.docx) hoặc Excel (.xlsx)", expanded=True):
-            st.caption("Cấu trúc bảng 8 cột: `Loai` (TN / DS / TL) | `CauHoi` | `Diem` | `A` | `B` | `C` | `D` | `DapAn` (Với TN ghi A/B/C/D; với DS ghi Đúng,Sai,Đúng,Sai; với TL ghi đáp án mẫu)")
-            mau_df = pd.DataFrame([
-                {"Loai": "TN", "CauHoi": "Nhạc sĩ Văn Cao sáng tác bài nào?", "Diem": 0.5, "A": "Tiến quân ca", "B": "Bụi phấn", "C": "Làng tôi", "D": "Cả A và C", "DapAn": "D"},
-                {"Loai": "DS", "CauHoi": "Xét tính đúng sai về nhịp 2/4:", "Diem": 1.0, "A": "Có 2 phách", "B": "Phách 1 nhẹ", "C": "Phách 2 mạnh", "D": "Mỗi phách bằng 1 nốt đen", "DapAn": "Đúng,Sai,Sai,Đúng"},
-                {"Loai": "TL", "CauHoi": "Nêu cảm nhận về bài hát Mùa thu ngày khai trường.", "Diem": 2.0, "A": "", "B": "", "C": "", "D": "", "DapAn": "Giai điệu vui tươi, rộn ràng, gợi nhớ kỷ niệm tựu trường."}
-            ])
-            import io
-            buf = io.BytesIO()
-            mau_df.to_excel(buf, index=False)
-            st.download_button("📥 Tải file Excel mẫu chuẩn", buf.getvalue(), "Mau_De_Thi.xlsx")
-
-            up_file = st.file_uploader("Chọn file Excel (.xlsx) hoặc Word (.docx):", type=["xlsx", "docx"])
-            if up_file and st.button("⬆️ Nạp câu hỏi từ file vào đề"):
-                try:
-                    loaded_qs = parse_excel_exam(up_file) if up_file.name.endswith(".xlsx") else parse_word_exam(up_file)
-                    st.session_state.tmp_q.extend(loaded_qs)
-                    st.success(f"Đã nạp thành công {len(loaded_qs)} câu hỏi từ file!")
-                except Exception as e:
-                    st.error(f"Lỗi đọc file: {e}")
-
-        st.divider()
-        qt = st.selectbox("Hoặc thêm thủ công từng câu:", ["Trắc nghiệm 4 lựa chọn", "Trắc nghiệm Đúng/Sai (4 ý)", "Tự luận"])
-        qtxt = st.text_area("Nội dung câu hỏi (hoặc đề dẫn chung):")
-
-        if qt == "Trắc nghiệm 4 lựa chọn":
-            qsc = st.number_input("Điểm:", 0.1, 10.0, 0.25, 0.05)
-            c1, c2 = st.columns(2)
-            oa, ob = c1.text_input("A:"), c2.text_input("B:")
-            oc, od = c1.text_input("C:"), c2.text_input("D:")
-            cr = st.selectbox("Đáp án đúng:", ["A", "B", "C", "D"])
-            if st.button("➕ Thêm câu TN") and qtxt:
-                st.session_state.tmp_q.append({"type": "TN", "text": qtxt, "score": qsc, "options": {"A": oa, "B": ob, "C": oc, "D": od}, "correct": cr})
-                st.success("Đã thêm câu TN!")
-        elif qt == "Trắc nghiệm Đúng/Sai (4 ý)":
-            subs, ans_ds = {}, {}
-            for k in ["a", "b", "c", "d"]:
-                c1, c2 = st.columns([3, 1])
-                subs[k] = c1.text_input(f"Ý {k}):", key=f"new_ds_{k}")
-                ans_ds[k] = c2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], key=f"new_ans_{k}")
-            if st.button("➕ Thêm câu Đúng/Sai") and qtxt:
-                st.session_state.tmp_q.append({"type": "DS", "text": qtxt, "score": 1.0, "sub_questions": subs, "answers": ans_ds})
-                st.success("Đã thêm câu Đúng/Sai!")
-        else:
-            qsc = st.number_input("Điểm tối đa:", 0.25, 10.0, 2.0, 0.25)
-            rb = st.text_area("Đáp án mẫu / Tiêu chí AI:")
-            if st.button("➕ Thêm câu Tự luận") and qtxt:
-                st.session_state.tmp_q.append({"type": "TL", "text": qtxt, "score": qsc, "rubric": rb})
-                st.success("Đã thêm câu Tự luận!")
-
-        st.info(f"Tổng số câu trong đề đang soạn: {len(st.session_state.tmp_q)} câu")
-        if st.button("💾 LƯU TOÀN BỘ ĐỀ THI", type="primary") and ex_name and st.session_state.tmp_q:
-            exams = json.load(open("exams.json", encoding="utf-8"))
-            exams[ex_name] = {"duration": int(ex_time), "questions": st.session_state.tmp_q}
-            json.dump(exams, open("exams.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-            st.session_state.tmp_q = []
-            st.success(f"Đã lưu đề '{ex_name}'!")
-
-    with t3:
-        exams = json.load(open("exams.json", encoding="utf-8"))
-        if exams:
-            edn = st.selectbox("Chọn đề sửa:", list(exams.keys()))
-            raw_exam = exams[edn]
-            cur_dur = raw_exam["duration"] if isinstance(raw_exam, dict) else 15
-            cur_qs = raw_exam["questions"] if isinstance(raw_exam, dict) else raw_exam
-            new_dur = st.number_input("Thời gian làm bài (phút):", 1, 180, int(cur_dur), key=f"dur_{edn}")
-            if st.button("🗑️ Xóa đề này"):
-                del exams[edn]
-                json.dump(exams, open("exams.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-                st.rerun()
-            up_q = []
-            for i, q in enumerate(cur_qs):
-                st.markdown(f"**--- Câu {i+1} ({q['type']}) ---**")
-                nt = st.text_area(f"Nội dung câu {i+1}:", q["text"], key=f"t_{edn}_{i}")
-                if q["type"] == "TN":
-                    ns = st.number_input(f"Điểm câu {i+1}:", 0.1, 10.0, float(q["score"]), 0.05, key=f"s_{edn}_{i}")
-                    c1, c2 = st.columns(2)
-                    na, nb = c1.text_input("A:", q["options"]["A"], key=f"a_{edn}_{i}"), c2.text_input("B:", q["options"]["B"], key=f"b_{edn}_{i}")
-                    nc, nd = c1.text_input("C:", q["options"]["C"], key=f"c_{edn}_{i}"), c2.text_input("D:", q["options"]["D"], key=f"d_{edn}_{i}")
-                    ncr = st.selectbox("Đúng:", ["A", "B", "C", "D"], index=["A", "B", "C", "D"].index(q["correct"]), key=f"cr_{edn}_{i}")
-                    up_q.append({"type": "TN", "text": nt, "score": ns, "options": {"A": na, "B": nb, "C": nc, "D": nd}, "correct": ncr})
-                elif q["type"] == "DS":
-                    nsubs, nans = {}, {}
-                    for k in ["a", "b", "c", "d"]:
-                        c1, c2 = st.columns([3, 1])
-                        nsubs[k] = c1.text_input(f"Ý {k}):", q["sub_questions"][k], key=f"eds_{edn}_{i}_{k}")
-                        nans[k] = c2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], index=["Đúng", "Sai"].index(q["answers"][k]), key=f"eda_{edn}_{i}_{k}")
-                    up_q.append({"type": "DS", "text": nt, "score": 1.0, "sub_questions": nsubs, "answers": nans})
-                else:
-                    ns = st.number_input(f"Điểm câu {i+1}:", 0.25, 10.0, float(q["score"]), 0.25, key=f"s_{edn}_{i}")
-                    nrb = st.text_area("Tiêu chí AI:", q.get("rubric", ""), key=f"rb_{edn}_{i}")
-                    up_q.append({"type": "TL", "text": nt, "score": ns, "rubric": nrb})
-            if st.button("💾 LƯU THAY ĐỔI", type="primary"):
-                exams[edn] = {"duration": int(new_dur), "questions": up_q}
-                json.dump(exams, open("exams.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-                st.success("Đã cập nhật đề thi!")
-    with t4:
-        st.subheader("📊 Bảng Điểm, Xuất Excel & In Bài Làm PDF")
-        df_r = pd.read_csv("results.csv")
-        if df_r.empty:
-            st.info("Chưa có dữ liệu điểm nào.")
-        else:
-            col_loc1, col_loc2 = st.columns(2)
-            ds_lop_diem = ["Tất cả các lớp"] + sorted(df_r["Lop"].astype(str).unique().tolist())
-            ds_de_diem = ["Tất cả bài kiểm tra"] + sorted(df_r["TenDe"].astype(str).unique().tolist())
-            chon_lop_xem = col_loc1.selectbox("Lọc theo Lớp:", ds_lop_diem)
-            chon_de_xem = col_loc2.selectbox("Lọc theo Bài kiểm tra:", ds_de_diem)
-            df_hien_thi = df_r.copy()
-            if chon_lop_xem != "Tất cả các lớp":
-                df_hien_thi = df_hien_thi[df_hien_thi["Lop"].astype(str) == chon_lop_xem]
-            if chon_de_xem != "Tất cả bài kiểm tra":
-                df_hien_thi = df_hien_thi[df_hien_thi["TenDe"].astype(str) == chon_de_xem]
-            
-            st.dataframe(df_hien_thi.drop(columns=["ChiTietBaiLam"], errors="ignore"), use_container_width=True)
-            ten_file = f"Diem_{chon_lop_xem}_{chon_de_xem}.csv".replace(" ", "_")
-            st.download_button(f"📥 Tải bảng điểm Excel ({len(df_hien_thi)} HS)", df_hien_thi.drop(columns=["ChiTietBaiLam"], errors="ignore").to_csv(index=False).encode("utf-8-sig"), ten_file, "text/csv")
-
+        t1, t2, t3, t4 = st.tabs(["1. Lớp & HS", "2. Tạo & Nạp Đề", "3. Sửa Đề", "4. Bảng Điểm & PDF"])
+        
+        with t1:
+            c_l1, c_l2 = st.columns(2)
+            c_l1.text_input("Tên lớp (VD: 7A1):", key="in_lop")
+            c_l2.text_input("Mật khẩu khởi tạo cho lớp:", placeholder="Mặc định: 123456", key="in_mk")
+            st.text_area("Danh sách học sinh (mỗi tên 1 dòng):", key="in_ds")
+            st.button("Lưu danh sách lớp", on_click=save_class, type="primary")
+            if st.session_state.get("msg"):
+                st.success(st.session_state["msg"])
+                st.session_state["msg"] = ""
             st.divider()
-            st.markdown("#### 📄 Xuất file PDF bài làm & kết quả chi tiết của học sinh")
-            if not df_hien_thi.empty:
-                ds_chon_pdf = [f"{idx} - {r['HoTen']} (Lớp {r['Lop']} - {r['TenDe']})" for idx, r in df_hien_thi.iterrows()]
-                muc_chon = st.selectbox("Chọn học sinh cần xuất phiếu PDF:", ds_chon_pdf)
-                idx_chon = int(muc_chon.split(" - ")[0])
-                row_hs = df_hien_thi.loc[idx_chon].to_dict()
-                pdf_bytes = create_pdf_report(row_hs)
-                ten_pdf = f"BaiLam_{row_hs['Lop']}_{row_hs['HoTen']}.pdf".replace(" ", "_")
-                st.download_button("📄 Tải phiếu bài làm & kết quả (PDF)", data=pdf_bytes, file_name=ten_pdf, mime="application/pdf", type="primary")
+            df_all = load_df("students", ["Lop", "HoTen", "MatKhau"])
+            if not df_all.empty:
+                lop_c = st.selectbox("Chọn lớp để Sửa / Thêm / Xóa / Reset mật khẩu:", sorted(df_all["Lop"].unique()))
+                df_l = df_all[df_all["Lop"] == lop_c].reset_index(drop=True)
+                cr1, cr2 = st.columns([3, 1])
+                mk_reset = cr1.text_input("Mật khẩu mới để Reset cả lớp:", value="123456", key=f"rst_{lop_c}")
+                if cr2.button("🔄 Reset MK cả lớp"):
+                    df_all.loc[df_all["Lop"] == lop_c, "MatKhau"] = mk_reset.strip()
+                    save_df("students", df_all)
+                    st.success(f"Đã đặt lại mật khẩu lớp {lop_c} thành '{mk_reset}'!")
+                    st.rerun()
+
+                ed_df = st.data_editor(df_l[["HoTen", "MatKhau"]], num_rows="dynamic", use_container_width=True, key=f"ed_{lop_c}")
+                c1, c2 = st.columns(2)
+                if c1.button("💾 Lưu thay đổi lớp", type="primary"):
+                    df_o = df_all[df_all["Lop"] != lop_c]
+                    ed_clean = ed_df.dropna(subset=["HoTen"]).copy()
+                    ed_clean["HoTen"] = ed_clean["HoTen"].astype(str).str.strip()
+                    ed_clean = ed_clean[ed_clean["HoTen"] != ""]
+                    ed_clean["MatKhau"] = ed_clean["MatKhau"].fillna("123456").astype(str).str.strip()
+                    ed_clean["Lop"] = lop_c
+                    save_df("students", pd.concat([df_o, ed_clean[["Lop", "HoTen", "MatKhau"]]], ignore_index=True))
+                    st.success("Đã cập nhật lên Supabase!")
+                    st.rerun()
+                if c2.button(f"🗑️ Xóa lớp {lop_c}"):
+                    save_df("students", df_all[df_all["Lop"] != lop_c])
+                    st.rerun()
+
+        with t2:
+            col_ex1, col_ex2 = st.columns([3, 1])
+            ex_name = col_ex1.text_input("Tên bài kiểm tra:")
+            ex_time = col_ex2.number_input("Thời gian (phút):", min_value=1, max_value=180, value=15)
+            if "tmp_q" not in st.session_state:
+                st.session_state.tmp_q = []
+    
+            # NẠP ĐỀ TỪ FILE WORD HOẶC EXCEL
+            with st.expander("📂 Nạp nhanh đề thi & đáp án từ file Word (.docx) hoặc Excel (.xlsx)", expanded=True):
+                st.caption("Cấu trúc bảng 8 cột: `Loai` (TN / DS / TL) | `CauHoi` | `Diem` | `A` | `B` | `C` | `D` | `DapAn` (Với TN ghi A/B/C/D; với DS ghi Đúng,Sai,Đúng,Sai; với TL ghi đáp án mẫu)")
+                mau_df = pd.DataFrame([
+                    {"Loai": "TN", "CauHoi": "Nhạc sĩ Văn Cao sáng tác bài nào?", "Diem": 0.5, "A": "Tiến quân ca", "B": "Bụi phấn", "C": "Làng tôi", "D": "Cả A và C", "DapAn": "D"},
+                    {"Loai": "DS", "CauHoi": "Xét tính đúng sai về nhịp 2/4:", "Diem": 1.0, "A": "Có 2 phách", "B": "Phách 1 nhẹ", "C": "Phách 2 mạnh", "D": "Mỗi phách bằng 1 nốt đen", "DapAn": "Đúng,Sai,Sai,Đúng"},
+                    {"Loai": "TL", "CauHoi": "Nêu cảm nhận về bài hát Mùa thu ngày khai trường.", "Diem": 2.0, "A": "", "B": "", "C": "", "D": "", "DapAn": "Giai điệu vui tươi, rộn ràng, gợi nhớ kỷ niệm tựu trường."}
+                ])
+                import io
+                buf = io.BytesIO()
+                mau_df.to_excel(buf, index=False)
+                st.download_button("📥 Tải file Excel mẫu chuẩn", buf.getvalue(), "Mau_De_Thi.xlsx")
+    
+                up_file = st.file_uploader("Chọn file Excel (.xlsx) hoặc Word (.docx):", type=["xlsx", "docx"])
+                if up_file and st.button("⬆️ Nạp câu hỏi từ file vào đề"):
+                    try:
+                        loaded_qs = parse_excel_exam(up_file) if up_file.name.endswith(".xlsx") else parse_word_exam(up_file)
+                        st.session_state.tmp_q.extend(loaded_qs)
+                        st.success(f"Đã nạp thành công {len(loaded_qs)} câu hỏi từ file!")
+                    except Exception as e:
+                        st.error(f"Lỗi đọc file: {e}")
+    
+            st.divider()
+            qt = st.selectbox("Hoặc thêm thủ công từng câu:", ["Trắc nghiệm 4 lựa chọn", "Trắc nghiệm Đúng/Sai (4 ý)", "Tự luận"])
+            qtxt = st.text_area("Nội dung câu hỏi (hoặc đề dẫn chung):")
+    
+            if qt == "Trắc nghiệm 4 lựa chọn":
+                qsc = st.number_input("Điểm:", 0.1, 10.0, 0.25, 0.05)
+                c1, c2 = st.columns(2)
+                oa, ob = c1.text_input("A:"), c2.text_input("B:")
+                oc, od = c1.text_input("C:"), c2.text_input("D:")
+                cr = st.selectbox("Đáp án đúng:", ["A", "B", "C", "D"])
+                if st.button("➕ Thêm câu TN") and qtxt:
+                    st.session_state.tmp_q.append({"type": "TN", "text": qtxt, "score": qsc, "options": {"A": oa, "B": ob, "C": oc, "D": od}, "correct": cr})
+                    st.success("Đã thêm câu TN!")
+            elif qt == "Trắc nghiệm Đúng/Sai (4 ý)":
+                subs, ans_ds = {}, {}
+                for k in ["a", "b", "c", "d"]:
+                    c1, c2 = st.columns([3, 1])
+                    subs[k] = c1.text_input(f"Ý {k}):", key=f"new_ds_{k}")
+                    ans_ds[k] = c2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], key=f"new_ans_{k}")
+                if st.button("➕ Thêm câu Đúng/Sai") and qtxt:
+                    st.session_state.tmp_q.append({"type": "DS", "text": qtxt, "score": 1.0, "sub_questions": subs, "answers": ans_ds})
+                    st.success("Đã thêm câu Đúng/Sai!")
+            else:
+                qsc = st.number_input("Điểm tối đa:", 0.25, 10.0, 2.0, 0.25)
+                rb = st.text_area("Đáp án mẫu / Tiêu chí AI:")
+                if st.button("➕ Thêm câu Tự luận") and qtxt:
+                    st.session_state.tmp_q.append({"type": "TL", "text": qtxt, "score": qsc, "rubric": rb})
+                    st.success("Đã thêm câu Tự luận!")
+    
+            st.info(f"Tổng số câu trong đề đang soạn: {len(st.session_state.tmp_q)} câu")
+            if st.button("💾 LƯU TOÀN BỘ ĐỀ THI", type="primary") and ex_name and st.session_state.tmp_q:
+                exams = json.load(open("exams.json", encoding="utf-8"))
+                exams[ex_name] = {"duration": int(ex_time), "questions": st.session_state.tmp_q}
+                json.dump(exams, open("exams.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                st.session_state.tmp_q = []
+                st.success(f"Đã lưu đề '{ex_name}'!")
+    
+        with t3:
+            exams = json.load(open("exams.json", encoding="utf-8"))
+            if exams:
+                edn = st.selectbox("Chọn đề sửa:", list(exams.keys()))
+                raw_exam = exams[edn]
+                cur_dur = raw_exam["duration"] if isinstance(raw_exam, dict) else 15
+                cur_qs = raw_exam["questions"] if isinstance(raw_exam, dict) else raw_exam
+                new_dur = st.number_input("Thời gian làm bài (phút):", 1, 180, int(cur_dur), key=f"dur_{edn}")
+                if st.button("🗑️ Xóa đề này"):
+                    del exams[edn]
+                    json.dump(exams, open("exams.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                    st.rerun()
+                up_q = []
+                for i, q in enumerate(cur_qs):
+                    st.markdown(f"**--- Câu {i+1} ({q['type']}) ---**")
+                    nt = st.text_area(f"Nội dung câu {i+1}:", q["text"], key=f"t_{edn}_{i}")
+                    if q["type"] == "TN":
+                        ns = st.number_input(f"Điểm câu {i+1}:", 0.1, 10.0, float(q["score"]), 0.05, key=f"s_{edn}_{i}")
+                        c1, c2 = st.columns(2)
+                        na, nb = c1.text_input("A:", q["options"]["A"], key=f"a_{edn}_{i}"), c2.text_input("B:", q["options"]["B"], key=f"b_{edn}_{i}")
+                        nc, nd = c1.text_input("C:", q["options"]["C"], key=f"c_{edn}_{i}"), c2.text_input("D:", q["options"]["D"], key=f"d_{edn}_{i}")
+                        ncr = st.selectbox("Đúng:", ["A", "B", "C", "D"], index=["A", "B", "C", "D"].index(q["correct"]), key=f"cr_{edn}_{i}")
+                        up_q.append({"type": "TN", "text": nt, "score": ns, "options": {"A": na, "B": nb, "C": nc, "D": nd}, "correct": ncr})
+                    elif q["type"] == "DS":
+                        nsubs, nans = {}, {}
+                        for k in ["a", "b", "c", "d"]:
+                            c1, c2 = st.columns([3, 1])
+                            nsubs[k] = c1.text_input(f"Ý {k}):", q["sub_questions"][k], key=f"eds_{edn}_{i}_{k}")
+                            nans[k] = c2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], index=["Đúng", "Sai"].index(q["answers"][k]), key=f"eda_{edn}_{i}_{k}")
+                        up_q.append({"type": "DS", "text": nt, "score": 1.0, "sub_questions": nsubs, "answers": nans})
+                    else:
+                        ns = st.number_input(f"Điểm câu {i+1}:", 0.25, 10.0, float(q["score"]), 0.25, key=f"s_{edn}_{i}")
+                        nrb = st.text_area("Tiêu chí AI:", q.get("rubric", ""), key=f"rb_{edn}_{i}")
+                        up_q.append({"type": "TL", "text": nt, "score": ns, "rubric": nrb})
+                if st.button("💾 LƯU THAY ĐỔI", type="primary"):
+                    exams[edn] = {"duration": int(new_dur), "questions": up_q}
+                    json.dump(exams, open("exams.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                    st.success("Đã cập nhật đề thi!")
+        with t4:
+            st.subheader("📊 Bảng Điểm, Xuất Excel & In Bài Làm PDF")
+            df_r = pd.read_csv("results.csv")
+            if df_r.empty:
+                st.info("Chưa có dữ liệu điểm nào.")
+            else:
+                col_loc1, col_loc2 = st.columns(2)
+                ds_lop_diem = ["Tất cả các lớp"] + sorted(df_r["Lop"].astype(str).unique().tolist())
+                ds_de_diem = ["Tất cả bài kiểm tra"] + sorted(df_r["TenDe"].astype(str).unique().tolist())
+                chon_lop_xem = col_loc1.selectbox("Lọc theo Lớp:", ds_lop_diem)
+                chon_de_xem = col_loc2.selectbox("Lọc theo Bài kiểm tra:", ds_de_diem)
+                df_hien_thi = df_r.copy()
+                if chon_lop_xem != "Tất cả các lớp":
+                    df_hien_thi = df_hien_thi[df_hien_thi["Lop"].astype(str) == chon_lop_xem]
+                if chon_de_xem != "Tất cả bài kiểm tra":
+                    df_hien_thi = df_hien_thi[df_hien_thi["TenDe"].astype(str) == chon_de_xem]
+                
+                st.dataframe(df_hien_thi.drop(columns=["ChiTietBaiLam"], errors="ignore"), use_container_width=True)
+                ten_file = f"Diem_{chon_lop_xem}_{chon_de_xem}.csv".replace(" ", "_")
+                st.download_button(f"📥 Tải bảng điểm Excel ({len(df_hien_thi)} HS)", df_hien_thi.drop(columns=["ChiTietBaiLam"], errors="ignore").to_csv(index=False).encode("utf-8-sig"), ten_file, "text/csv")
+    
+                st.divider()
+                st.markdown("#### 📄 Xuất file PDF bài làm & kết quả chi tiết của học sinh")
+                if not df_hien_thi.empty:
+                    ds_chon_pdf = [f"{idx} - {r['HoTen']} (Lớp {r['Lop']} - {r['TenDe']})" for idx, r in df_hien_thi.iterrows()]
+                    muc_chon = st.selectbox("Chọn học sinh cần xuất phiếu PDF:", ds_chon_pdf)
+                    idx_chon = int(muc_chon.split(" - ")[0])
+                    row_hs = df_hien_thi.loc[idx_chon].to_dict()
+                    pdf_bytes = create_pdf_report(row_hs)
+                    ten_pdf = f"BaiLam_{row_hs['Lop']}_{row_hs['HoTen']}.pdf".replace(" ", "_")
+                    st.download_button("📄 Tải phiếu bài làm & kết quả (PDF)", data=pdf_bytes, file_name=ten_pdf, mime="application/pdf", type="primary")
 
 elif role == "Học sinh làm bài":
     st.title("✍️ Khu Vực Làm Bài Kiểm Tra")
