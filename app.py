@@ -356,7 +356,7 @@ if role == "Giáo viên quản lý":
                     save_exams(exams)
                     st.success("Đã cập nhật!")
         with t4:
-            st.subheader("📊 Bảng Điểm, Xuất Excel & Chấm Lại AI")
+            st.subheader("📊 Bảng Điểm, Xuất Excel, PDF & Quản Lý Bài Làm")
             df_r = load_df("results", ["Lop", "HoTen", "TenDe", "DiemTN", "DiemTL", "DiemTru", "TongDiem", "NhanXetAI", "ChiTietBaiLam"])
             if df_r.empty:
                 st.info("Chưa có dữ liệu điểm nào.")
@@ -380,7 +380,6 @@ if role == "Giáo viên quản lý":
                     "text/csv"
                 )
                 
-                # Nút quét và chấm lại các bài bị lỗi mạng / quá tải AI
                 if col_b2.button("🔄 Chấm lại các bài lỗi AI", type="primary"):
                     exams_db = load_exams()
                     so_bai_sua = 0
@@ -392,20 +391,16 @@ if role == "Giáo viên quản lý":
                                     continue
                                 raw_ex = exams_db[ten_de]
                                 qs_ex = raw_ex["questions"] if isinstance(raw_ex, dict) else raw_ex
-                                
-                                # Tách lại bài làm chi tiết của từng câu đã lưu
                                 blocks = str(row["ChiTietBaiLam"]).split("\n\n")
                                 new_fbs, new_ct, d_tl_moi = [], [], 0.0
                                 
                                 for i, q in enumerate(qs_ex):
                                     blk = blocks[i] if i < len(blocks) else ""
                                     if q["type"] == "TL":
-                                        # Trích xuất phần bài làm của học sinh trong block
                                         bai_lam_hs = ""
                                         if "): " in blk:
                                             _, _, phan_sau = blk.partition("): ")
                                             bai_lam_hs, _, _ = phan_sau.partition("\nAI:")
-                                        
                                         sc, fb = grade_ai(q["text"], q["rubric"], q["score"], bai_lam_hs)
                                         d_tl_moi += sc
                                         new_fbs.append(f"Câu {i+1}: {fb} ({sc}đ)")
@@ -434,10 +429,35 @@ if role == "Giáo viên quản lý":
 
                 st.divider()
                 if not df_v.empty:
-                    ds_pdf = [f"{idx} - {r['HoTen']} ({r['Lop']} - {r['TenDe']})" for idx, r in df_v.iterrows()]
-                    mc = st.selectbox("Xuất PDF học sinh:", ds_pdf)
-                    rhs = df_v.loc[int(list(mc.split(" - ")).pop(0))].to_dict()
-                    st.download_button("📄 Tải PDF bài làm & kết quả", create_pdf_report(rhs), f"BaiLam_{rhs['HoTen']}.pdf", "application/pdf", type="primary")
+                    st.markdown("#### 📄 Xuất PDF hoặc Xóa bài làm của từng học sinh")
+                    ds_chon = [f"{idx} - {r['HoTen']} ({r['Lop']} - {r['TenDe']})" for idx, r in df_v.iterrows()]
+                    mc = st.selectbox("Chọn bài làm học sinh:", ds_chon)
+                    idx_sel = int(list(mc.split(" - ")).pop(0))
+                    rhs = df_v.loc[idx_sel].to_dict()
+
+                    col_act1, col_act2 = st.columns(2)
+                    col_act1.download_button(
+                        "📄 Tải PDF bài làm & kết quả",
+                        create_pdf_report(rhs),
+                        f"BaiLam_{rhs['HoTen']}.pdf",
+                        "application/pdf",
+                        type="primary"
+                    )
+                    if col_act2.button("🗑️ Xóa bài làm của em này (Cho phép thi lại)"):
+                        df_con_lai = df_r.drop(index=idx_sel).reset_index(drop=True)
+                        save_df("results", df_con_lai)
+                        st.success(f"Đã xóa bài làm của {rhs['HoTen']}!")
+                        st.rerun()
+
+                    st.divider()
+                    with st.expander("⚠️ Khu vực xóa hàng loạt bài làm"):
+                        st.warning(f"Thao tác này sẽ xóa toàn bộ **{len(df_v)} bài làm** đang hiển thị theo bộ lọc hiện tại (Lớp: {cl} | Đề: {cd}) và không thể khôi phục.")
+                        if st.button(f"🔥 XÓA TẤT CẢ ({len(df_v)} BÀI LÀM ĐANG LỌC)"):
+                            df_con_lai = df_r.drop(index=df_v.index).reset_index(drop=True)
+                            save_df("results", df_con_lai)
+                            st.success("Đã xóa toàn bộ danh sách bài làm đang lọc!")
+                            st.rerun()
+
 
 elif role == "Học sinh làm bài":
     st.title("✍️ Khu Vực Làm Bài Kiểm Tra")
