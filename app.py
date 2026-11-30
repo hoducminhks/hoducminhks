@@ -212,7 +212,7 @@ role = st.sidebar.radio("Chọn vai trò:", ["Học sinh làm bài", "Giáo viê
 import qrcode
 st.sidebar.divider()
 st.sidebar.markdown("**📱 Quét mã QR vào phòng thi:**")
-qr_img = qrcode.make("https://streamlit.app")
+qr_img = qrcode.make("https://kiemtra-hoducminh.streamlit.app/")
 buf_qr = io.BytesIO()
 qr_img.save(buf_qr, format="PNG")
 st.sidebar.image(buf_qr.getvalue(), caption="Dùng Camera hoặc Zalo để quét", use_container_width=True)
