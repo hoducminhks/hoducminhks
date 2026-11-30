@@ -1,0 +1,6 @@
+streamlit
+pandas
+google-genai
+openpyxl
+fpdf2
+supabase
