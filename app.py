@@ -209,10 +209,13 @@ def save_class():
         st.session_state["msg"] = f"Đã lưu {len(names)} HS vào lớp {l} (MK: {mk})!"
 st.sidebar.title("🎓 Menu Hệ Thống")
 role = st.sidebar.radio("Chọn vai trò:", ["Học sinh làm bài", "Giáo viên quản lý"])
+import qrcode
 st.sidebar.divider()
 st.sidebar.markdown("**📱 Quét mã QR vào phòng thi:**")
-link_web = "https://kiemtra-hoducminh.streamlit.app"
-st.sidebar.image(f"https://qrserver.com{link_web}", caption="Dùng Camera hoặc Zalo để quét")
+qr_img = qrcode.make("https://streamlit.app")
+buf_qr = io.BytesIO()
+qr_img.save(buf_qr, format="PNG")
+st.sidebar.image(buf_qr.getvalue(), caption="Dùng Camera hoặc Zalo để quét", use_container_width=True)
 
 if role == "Giáo viên quản lý":
     if "teacher_auth" not in st.session_state:
