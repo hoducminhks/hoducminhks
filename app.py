@@ -128,28 +128,54 @@ def parse_excel_exam(file):
     return qs
 
 def create_pdf_report(row_data):
+    import unicodedata
     pdf = FPDF()
     pdf.add_page()
-    has_viet_font = False
-    if os.path.exists(FONT_PATH) and os.path.getsize(FONT_PATH) > 50000:
+
+    # Tìm phông chữ tiếng Việt từ nhiều nguồn (Windows, Linux, hoặc tải từ CDN)
+    font_candidates = [
+        r"C:\Windows\Fonts\arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "DejaVuSans.ttf"
+    ]
+    if not any(os.path.exists(p) and os.path.getsize(p) > 50000 for p in font_candidates):
         try:
-            pdf.add_font("VietFont", "", FONT_PATH)
-            pdf.set_font("VietFont", size=12)
-            has_viet_font = True
+            urllib.request.urlretrieve("https://jsdelivr.net", "DejaVuSans.ttf")
         except Exception:
             pass
+
+    has_viet_font = False
+    for f_path in font_candidates:
+        if os.path.exists(f_path) and os.path.getsize(f_path) > 50000:
+            try:
+                pdf.add_font("VietFont", "", f_path)
+                pdf.set_font("VietFont", size=12)
+                has_viet_font = True
+                break
+            except Exception:
+                continue
+
+    def safe_txt(s):
+        s = str(s)
+        if has_viet_font:
+            return s
+        s = s.replace("đ", "d").replace("Đ", "D")
+        return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii")
+
     if not has_viet_font:
         pdf.set_font("helvetica", size=12)
-    pdf.cell(0, 10, "PHIẾU BÀI LÀM VÀ KẾT QUẢ KIỂM TRA", new_x="LMARGIN", new_y="NEXT", align="C")
+
+    pdf.cell(0, 10, safe_txt("PHIẾU BÀI LÀM VÀ KẾT QUẢ KIỂM TRA"), new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(4)
-    pdf.cell(0, 8, f"Họ và tên: {row_data.get('HoTen', '')} | Lớp: {row_data.get('Lop', '')}", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 8, f"Bài kiểm tra: {row_data.get('TenDe', '')}", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 8, f"Điểm TN: {row_data.get('DiemTN', 0)}đ | Điểm TL: {row_data.get('DiemTL', 0)}đ | Trừ: -{row_data.get('DiemTru', 0)}đ", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 10, f"TỔNG ĐIỂM: {row_data.get('TongDiem', 0)} ĐIỂM", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 8, safe_txt(f"Họ và tên: {row_data.get('HoTen', '')} | Lớp: {row_data.get('Lop', '')}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 8, safe_txt(f"Bài kiểm tra: {row_data.get('TenDe', '')}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 8, safe_txt(f"Điểm TN: {row_data.get('DiemTN', 0)}đ | Điểm TL: {row_data.get('DiemTL', 0)}đ | Trừ: -{row_data.get('DiemTru', 0)}đ"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 10, safe_txt(f"TỔNG ĐIỂM: {row_data.get('TongDiem', 0)} ĐIỂM"), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
-    pdf.multi_cell(0, 7, f"Nhận xét & Ghi chú:\n{row_data.get('NhanXetAI', '')}")
+    pdf.multi_cell(0, 7, safe_txt(f"Nhận xét & Ghi chú:\n{row_data.get('NhanXetAI', '')}"))
     pdf.ln(4)
-    pdf.multi_cell(0, 7, f"CHI TIẾT BÀI LÀM:\n{row_data.get('ChiTietBaiLam', '')}")
+    pdf.multi_cell(0, 7, safe_txt(f"CHI TIẾT BÀI LÀM:\n{row_data.get('ChiTietBaiLam', '')}"))
     return bytes(pdf.output())
 
 def save_class():
