@@ -39,7 +39,7 @@ def load_df(table_name, cols):
 
 def save_df(table_name, df):
     db = get_db()
-    first_col = df.columns
+    first_col = list(df.columns).pop(0)
     db.table(table_name).delete().neq(first_col, "___NONE___").execute()
     if not df.empty:
         records = df.fillna("").astype(str).to_dict(orient="records")
@@ -59,6 +59,7 @@ def load_exams():
 def save_exams(exams_dict):
     rows = [{"TenDe": k, "DuLieuJSON": json.dumps(v, ensure_ascii=False)} for k, v in exams_dict.items()]
     save_df("exams", pd.DataFrame(rows, columns=["TenDe", "DuLieuJSON"]))
+
 def grade_ai(q, rub, max_s, ans):
     if not str(ans).strip():
         return 0.0, "Bỏ trống."
@@ -83,9 +84,10 @@ def grade_ai(q, rub, max_s, ans):
         txt = res.text.strip()
         sc, fb = 0.0, txt
         for line in txt.splitlines():
-            parts = line.split(":", 1)
-            if len(parts) == 2:
-                k, v = parts.strip().upper(), parts.strip()
+            if ":" in line:
+                k, _, v = line.partition(":")
+                k = k.strip().upper()
+                v = v.strip()
                 if k == "DIEM":
                     sc = min(float(max_s), max(0.0, float(v.replace(",", "."))))
                 elif k == "NHANXET":
@@ -105,10 +107,12 @@ def parse_excel_exam(file):
         elif loai == "DS":
             al = [x.strip() for x in str(r.get("DapAn", "Đúng,Đúng,Đúng,Đúng")).split(",")]
             while len(al) < 4: al.append("Đúng")
-            qs.append({"type": "DS", "text": nd, "score": 1.0, "sub_questions": {"a": str(r.get("A", "")), "b": str(r.get("B", "")), "c": str(r.get("C", "")), "d": str(r.get("D", ""))}, "answers": {"a": al, "b": al, "c": al, "d": al}})
+            a1, a2, a3, a4 = al[:4]
+            qs.append({"type": "DS", "text": nd, "score": 1.0, "sub_questions": {"a": str(r.get("A", "")), "b": str(r.get("B", "")), "c": str(r.get("C", "")), "d": str(r.get("D", ""))}, "answers": {"a": a1, "b": a2, "c": a3, "d": a4}})
         elif loai == "TL":
             qs.append({"type": "TL", "text": nd, "score": float(r.get("Diem", 2.0) or 2.0), "rubric": str(r.get("DapAn", ""))})
     return qs
+
 
 def create_pdf_report(row_data):
     pdf = FPDF()
@@ -301,7 +305,7 @@ if role == "Giáo viên quản lý":
                 if not df_v.empty:
                     ds_pdf = [f"{idx} - {r['HoTen']} ({r['Lop']} - {r['TenDe']})" for idx, r in df_v.iterrows()]
                     mc = st.selectbox("Xuất PDF học sinh:", ds_pdf)
-                    rhs = df_v.loc[int(mc.split(" - "))].to_dict()
+                    rhs = df_v.loc[int(list(mc.split(" - ")).pop(0))].to_dict()
                     st.download_button("📄 Tải PDF", create_pdf_report(rhs), f"BaiLam_{rhs['HoTen']}.pdf", "application/pdf")
 
 elif role == "Học sinh làm bài":
@@ -323,7 +327,7 @@ elif role == "Học sinh làm bài":
             in_pass = c3.text_input("3. Nhập Mật khẩu:", type="password")
             if st.button("🔐 Đăng nhập", type="primary"):
                 rp = df_s[(df_s["Lop"] == sel_lop) & (df_s["HoTen"] == sel_ten)]["MatKhau"].values
-                if in_pass.strip() == str(rp).strip():
+                if len(rp) > 0 and in_pass.strip() == str(list(rp).pop(0)).strip():
                     st.session_state.stu_logged_in = True
                     st.session_state.stu_lop = sel_lop
                     st.session_state.stu_ten = sel_ten
@@ -416,7 +420,7 @@ elif role == "Học sinh làm bài":
                             if q["type"] == "TN":
                                 opts = [f"{k}. {v}" for k, v in q["options"].items()]
                                 chon = st.radio("Chọn:", opts, key=f"q_{i}", index=None)
-                                ans_map[i] = chon.split(".") if chon else ""
+                                ans_map[i] = list(chon.split(".")).pop(0) if chon else ""
                             elif q["type"] == "DS":
                                 sa = {}
                                 for k in ["a", "b", "c", "d"]:
