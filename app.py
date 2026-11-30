@@ -70,17 +70,26 @@ def grade_ai(q, rub, max_s, ans):
         return 0.0, "Chưa cấu hình GEMINI_API_KEY."
     try:
         client = genai.Client(api_key=api_key)
-        prompt = f"Chấm điểm câu trả lời sau dựa trên đáp án mẫu. Câu hỏi: {q} | Đáp án mẫu: {rub} | Điểm tối đa: {max_s} | Bài làm: {ans}. Chấm lẻ đến 0.25.\nTrả về CHỈ 2 DÒNG:\nDIEM: 1.5\nNHANXET: nhận xét ngắn"
+        prompt = f"""Bạn là giáo viên chấm thi. Hãy chấm điểm câu trả lời sau dựa trên đáp án mẫu:
+- Câu hỏi: {q}
+- Đáp án mẫu / Tiêu chí: {rub}
+- Điểm tối đa: {max_s}
+- Bài làm của học sinh: {ans}
+
+Yêu cầu: Chấm khách quan theo ý đúng, điểm lẻ đến 0.25 và không vượt quá {max_s}.
+Trả về kết quả CHỈ GỒM 2 DÒNG theo đúng mẫu sau:
+DIEM: 1.5
+NHANXET: Nhận xét ngắn gọn ý đúng và ý thiếu"""
         res = None
         last_err = None
-        for m_name in ["gemini-2.5-flash", "gemini-3.8-flash", "gemini-3.0-flash"]:
+        for _ in range(3):
             try:
-                res = client.models.generate_content(model=m_name, contents=prompt)
+                res = client.models.generate_content(model="gemini-3.8-flash", contents=prompt)
                 if res and res.text:
                     break
             except Exception as err:
                 last_err = err
-                time.sleep(1)
+                time.sleep(2)
         if res is None or not res.text:
             raise last_err
         txt = res.text.strip()
