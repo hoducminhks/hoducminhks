@@ -325,7 +325,9 @@ if role == "Giáo viên quản lý":
                         for k in ["a", "b", "c", "d"]:
                             c1, c2 = st.columns(2)
                             nsubs[k] = c1.text_input(f"Ý {k}):", q["sub_questions"][k], key=f"eds_{edn}_{i}_{k}")
-                            nans[k] = c2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], index=["Đúng", "Sai"].index(q["answers"][k]), key=f"eda_{edn}_{i}_{k}")
+                            is_dung = any(x in str(q["answers"].get(k, "")).upper() for x in ["ĐÚNG", "DUNG", "TRUE"]) or str(q["answers"].get(k, "")).strip().upper() in ["Đ", "D"]
+                            nans[k] = c2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], index=0 if is_dung else 1, key=f"eda_{edn}_{i}_{k}")
+
                         up_q.append({"type": "DS", "text": nt, "score": 1.0, "sub_questions": nsubs, "answers": nans})
                     else:
                         ns = st.number_input(f"Điểm {i+1}:", 0.25, 10.0, float(q["score"]), 0.25, key=f"s_{edn}_{i}")
