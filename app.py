@@ -159,7 +159,7 @@ if role == "Giáo viên quản lý":
             else:
                 st.error("❌ Mật khẩu Giáo viên không chính xác!")
     else:
-        col_hd1, col_hd2 = st.columns()
+        col_hd1, col_hd2 = st.columns(2)
         col_hd1.title("👩‍🏫 Khu Vực Quản Trị Giáo Viên")
         if col_hd2.button("🔒 Đăng xuất"):
             st.session_state.teacher_auth = False
@@ -181,7 +181,7 @@ if role == "Giáo viên quản lý":
             if not df_all.empty:
                 lop_c = st.selectbox("Chọn lớp quản lý:", sorted(df_all["Lop"].unique()))
                 df_l = df_all[df_all["Lop"] == lop_c].reset_index(drop=True)
-                cr1, cr2 = st.columns()
+                cr1, cr2 = st.columns(2)
                 mk_reset = cr1.text_input("Mật khẩu mới Reset cả lớp:", value="123456", key=f"rst_{lop_c}")
                 if cr2.button("🔄 Reset MK"):
                     df_all.loc[df_all["Lop"] == lop_c, "MatKhau"] = mk_reset.strip()
@@ -202,7 +202,7 @@ if role == "Giáo viên quản lý":
                     save_df("students", df_all[df_all["Lop"] != lop_c])
                     st.rerun()
         with t2:
-            col_ex1, col_ex2 = st.columns()
+            col_ex1, col_ex2 = st.columns(2)
             ex_name = col_ex1.text_input("Tên bài kiểm tra:")
             ex_time = col_ex2.number_input("Thời gian (phút):", 1, 180, 15)
             if "tmp_q" not in st.session_state:
@@ -231,7 +231,7 @@ if role == "Giáo viên quản lý":
             elif qt == "Trắc nghiệm Đúng/Sai (4 ý)":
                 subs, ans_ds = {}, {}
                 for k in ["a", "b", "c", "d"]:
-                    c1, c2 = st.columns()
+                    c1, c2 = st.columns(2)
                     subs[k] = c1.text_input(f"Ý {k}):", key=f"nds_{k}")
                     ans_ds[k] = c2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], key=f"nda_{k}")
                 if st.button("➕ Thêm Đ/S") and qtxt:
@@ -275,7 +275,7 @@ if role == "Giáo viên quản lý":
                     elif q["type"] == "DS":
                         nsubs, nans = {}, {}
                         for k in ["a", "b", "c", "d"]:
-                            c1, c2 = st.columns()
+                            c1, c2 = st.columns(2)
                             nsubs[k] = c1.text_input(f"Ý {k}):", q["sub_questions"][k], key=f"eds_{edn}_{i}_{k}")
                             nans[k] = c2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], index=["Đúng", "Sai"].index(q["answers"][k]), key=f"eda_{edn}_{i}_{k}")
                         up_q.append({"type": "DS", "text": nt, "score": 1.0, "sub_questions": nsubs, "answers": nans})
@@ -333,7 +333,7 @@ elif role == "Học sinh làm bài":
                     st.error("❌ Sai mật khẩu!")
         else:
             s_lop, s_ten = st.session_state.stu_lop, st.session_state.stu_ten
-            ci1, ci2 = st.columns()
+            ci1, ci2 = st.columns(2)
             ci1.success(f"👤 **{s_ten}** | Lớp: **{s_lop}**")
             if ci2.button("🚪 Đăng xuất"):
                 st.session_state.stu_logged_in = False
@@ -420,7 +420,7 @@ elif role == "Học sinh làm bài":
                             elif q["type"] == "DS":
                                 sa = {}
                                 for k in ["a", "b", "c", "d"]:
-                                    ct, cr = st.columns()
+                                    ct, cr = st.columns(2)
                                     ct.write(f"**{k})** {q['sub_questions'][k]}")
                                     sa[k] = cr.radio(f"{k}", ["Đúng", "Sai"], key=f"q_{i}_{k}", index=None, horizontal=True, label_visibility="collapsed")
                                 ans_map[i] = sa
