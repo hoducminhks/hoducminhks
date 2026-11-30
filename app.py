@@ -355,7 +355,7 @@ if role == "Giáo viên quản lý":
                     exams[edn] = {"duration": int(new_dur), "questions": up_q}
                     save_exams(exams)
                     st.success("Đã cập nhật!")
-         with t4:
+        with t4:
             st.subheader("📊 Bảng Điểm, Xuất Excel & Chấm Lại AI")
             df_r = load_df("results", ["Lop", "HoTen", "TenDe", "DiemTN", "DiemTL", "DiemTru", "TongDiem", "NhanXetAI", "ChiTietBaiLam"])
             if df_r.empty:
