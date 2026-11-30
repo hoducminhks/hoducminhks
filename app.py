@@ -82,14 +82,14 @@ DIEM: 1.5
 NHANXET: Nhận xét ngắn gọn ý đúng và ý thiếu"""
         res = None
         last_err = None
-        for _ in range(3):
+        for attempt in range(5):
             try:
                 res = client.models.generate_content(model="gemini-3.8-flash", contents=prompt)
                 if res and res.text:
                     break
             except Exception as err:
                 last_err = err
-                time.sleep(2)
+                time.sleep(3 + attempt * 2)
         if res is None or not res.text:
             raise last_err
         txt = res.text.strip()
@@ -102,6 +102,7 @@ NHANXET: Nhận xét ngắn gọn ý đúng và ý thiếu"""
                     sc = min(float(max_s), max(0.0, float(v.replace(",", "."))))
                 elif k == "NHANXET":
                     fb = v
+        time.sleep(1)
         return sc, fb
     except Exception as e:
         return 0.0, f"Lỗi AI: {e}"
