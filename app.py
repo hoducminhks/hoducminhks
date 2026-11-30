@@ -10,7 +10,7 @@ from supabase import create_client
 from fpdf import FPDF
 from google import genai
 
-st.set_page_config(page_title="Hệ Thống Kiểm Tra AI", layout="wide")
+st.set_page_config(page_title="HỆ THỐNG KIỂM TRA", layout="wide")
 
 FONT_PATH = "DejaVuSans.ttf"
 if os.path.exists(FONT_PATH) and os.path.getsize(FONT_PATH) < 50000:
