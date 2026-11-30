@@ -84,12 +84,12 @@ NHANXET: Nhận xét ngắn gọn ý đúng và ý thiếu"""
         last_err = None
         # Xoay vòng nhiều mô hình để tránh lỗi 503 quá tải vào giờ cao điểm
         models_pool = [
-            "gemini-2.5-flash",
-            "gemini-2.0-flash",
             "gemini-3.8-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-2.0-flash-lite"
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite"
         ]
+
         for attempt, m_name in enumerate(models_pool):
             try:
                 res = client.models.generate_content(model=m_name, contents=prompt)
