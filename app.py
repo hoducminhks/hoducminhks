@@ -13,9 +13,11 @@ from google import genai
 st.set_page_config(page_title="Hệ Thống Kiểm Tra AI", layout="wide")
 
 FONT_PATH = "DejaVuSans.ttf"
+if os.path.exists(FONT_PATH) and os.path.getsize(FONT_PATH) < 50000:
+    os.remove(FONT_PATH)
 if not os.path.exists(FONT_PATH):
     try:
-        urllib.request.urlretrieve("https://github.com", FONT_PATH)
+        urllib.request.urlretrieve("https://githubusercontent.com", FONT_PATH)
     except Exception:
         pass
 
@@ -71,14 +73,14 @@ def grade_ai(q, rub, max_s, ans):
         prompt = f"Chấm điểm câu trả lời sau dựa trên đáp án mẫu. Câu hỏi: {q} | Đáp án mẫu: {rub} | Điểm tối đa: {max_s} | Bài làm: {ans}. Chấm lẻ đến 0.25.\nTrả về CHỈ 2 DÒNG:\nDIEM: 1.5\nNHANXET: nhận xét ngắn"
         res = None
         last_err = None
-        for m_name in ["gemini-3.8-flash", "gemini-3.0-flash", "gemini-2.5-flash"]:
+        for m_name in ["gemini-2.5-flash", "gemini-3.8-flash", "gemini-3.0-flash"]:
             try:
                 res = client.models.generate_content(model=m_name, contents=prompt)
                 if res and res.text:
                     break
             except Exception as err:
                 last_err = err
-                time.sleep(2)
+                time.sleep(1)
         if res is None or not res.text:
             raise last_err
         txt = res.text.strip()
@@ -86,8 +88,7 @@ def grade_ai(q, rub, max_s, ans):
         for line in txt.splitlines():
             if ":" in line:
                 k, _, v = line.partition(":")
-                k = k.strip().upper()
-                v = v.strip()
+                k, v = k.strip().upper(), v.strip()
                 if k == "DIEM":
                     sc = min(float(max_s), max(0.0, float(v.replace(",", "."))))
                 elif k == "NHANXET":
@@ -98,29 +99,46 @@ def grade_ai(q, rub, max_s, ans):
 
 def parse_excel_exam(file):
     df = pd.read_excel(file).fillna("")
+    df.columns = [str(c).strip() for c in df.columns]
     qs = []
     for _, r in df.iterrows():
-        loai, nd = str(r.get("Loai", "")).strip().upper(), str(r.get("CauHoi", "")).strip()
-        if not nd: continue
+        loai = str(r.get("Loai", "")).strip().upper()
+        nd = str(r.get("CauHoi", "")).strip()
+        if not nd:
+            continue
         if loai == "TN":
             qs.append({"type": "TN", "text": nd, "score": float(r.get("Diem", 0.25) or 0.25), "options": {"A": str(r.get("A", "")), "B": str(r.get("B", "")), "C": str(r.get("C", "")), "D": str(r.get("D", ""))}, "correct": str(r.get("DapAn", "A")).strip().upper()})
-        elif loai == "DS":
-            al = [x.strip() for x in str(r.get("DapAn", "Đúng,Đúng,Đúng,Đúng")).split(",")]
-            while len(al) < 4: al.append("Đúng")
+        elif loai in ["DS", "ĐS", "DUNG SAI", "ĐÚNG SAI", "ĐÚNG/SAI"]:
+            raw_da = str(r.get("DapAn", "Đúng,Đúng,Đúng,Đúng")).replace(";", ",")
+            al = []
+            for x in raw_da.split(","):
+                val = x.strip().capitalize()
+                if val in ["Đ", "D", "Dung", "Đúng"]:
+                    al.append("Đúng")
+                elif val in ["S", "Sai"]:
+                    al.append("Sai")
+                elif val:
+                    al.append(val)
+            while len(al) < 4:
+                al.append("Đúng")
             a1, a2, a3, a4 = al[:4]
             qs.append({"type": "DS", "text": nd, "score": 1.0, "sub_questions": {"a": str(r.get("A", "")), "b": str(r.get("B", "")), "c": str(r.get("C", "")), "d": str(r.get("D", ""))}, "answers": {"a": a1, "b": a2, "c": a3, "d": a4}})
         elif loai == "TL":
             qs.append({"type": "TL", "text": nd, "score": float(r.get("Diem", 2.0) or 2.0), "rubric": str(r.get("DapAn", ""))})
     return qs
 
-
 def create_pdf_report(row_data):
     pdf = FPDF()
     pdf.add_page()
-    if os.path.exists(FONT_PATH):
-        pdf.add_font("VietFont", "", FONT_PATH)
-        pdf.set_font("VietFont", size=12)
-    else:
+    has_viet_font = False
+    if os.path.exists(FONT_PATH) and os.path.getsize(FONT_PATH) > 50000:
+        try:
+            pdf.add_font("VietFont", "", FONT_PATH)
+            pdf.set_font("VietFont", size=12)
+            has_viet_font = True
+        except Exception:
+            pass
+    if not has_viet_font:
         pdf.set_font("helvetica", size=12)
     pdf.cell(0, 10, "PHIẾU BÀI LÀM VÀ KẾT QUẢ KIỂM TRA", new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(4)
