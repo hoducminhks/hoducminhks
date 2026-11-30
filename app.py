@@ -355,22 +355,89 @@ if role == "Giáo viên quản lý":
                     exams[edn] = {"duration": int(new_dur), "questions": up_q}
                     save_exams(exams)
                     st.success("Đã cập nhật!")
-        with t4:
+         with t4:
+            st.subheader("📊 Bảng Điểm, Xuất Excel & Chấm Lại AI")
             df_r = load_df("results", ["Lop", "HoTen", "TenDe", "DiemTN", "DiemTL", "DiemTru", "TongDiem", "NhanXetAI", "ChiTietBaiLam"])
-            if not df_r.empty:
+            if df_r.empty:
+                st.info("Chưa có dữ liệu điểm nào.")
+            else:
                 c1, c2 = st.columns(2)
                 cl = c1.selectbox("Lớp:", ["Tất cả"] + sorted(df_r["Lop"].unique().tolist()))
                 cd = c2.selectbox("Đề:", ["Tất cả"] + sorted(df_r["TenDe"].unique().tolist()))
                 df_v = df_r.copy()
-                if cl != "Tất cả": df_v = df_v[df_v["Lop"] == cl]
-                if cd != "Tất cả": df_v = df_v[df_v["TenDe"] == cd]
+                if cl != "Tất cả":
+                    df_v = df_v[df_v["Lop"] == cl]
+                if cd != "Tất cả":
+                    df_v = df_v[df_v["TenDe"] == cd]
+                
                 st.dataframe(df_v.drop(columns=["ChiTietBaiLam"], errors="ignore"), use_container_width=True)
-                st.download_button("📥 Tải Excel", df_v.drop(columns=["ChiTietBaiLam"], errors="ignore").to_csv(index=False).encode("utf-8-sig"), "BangDiem.csv", "text/csv")
+                
+                col_b1, col_b2 = st.columns(2)
+                col_b1.download_button(
+                    "📥 Tải bảng điểm Excel",
+                    df_v.drop(columns=["ChiTietBaiLam"], errors="ignore").to_csv(index=False).encode("utf-8-sig"),
+                    "BangDiem.csv",
+                    "text/csv"
+                )
+                
+                # Nút quét và chấm lại các bài bị lỗi mạng / quá tải AI
+                if col_b2.button("🔄 Chấm lại các bài lỗi AI", type="primary"):
+                    exams_db = load_exams()
+                    so_bai_sua = 0
+                    with st.spinner("Đang rà soát và chấm lại các câu tự luận bị lỗi..."):
+                        for idx, row in df_v.iterrows():
+                            if "Lỗi AI" in str(row["NhanXetAI"]):
+                                ten_de = row["TenDe"]
+                                if ten_de not in exams_db:
+                                    continue
+                                raw_ex = exams_db[ten_de]
+                                qs_ex = raw_ex["questions"] if isinstance(raw_ex, dict) else raw_ex
+                                
+                                # Tách lại bài làm chi tiết của từng câu đã lưu
+                                blocks = str(row["ChiTietBaiLam"]).split("\n\n")
+                                new_fbs, new_ct, d_tl_moi = [], [], 0.0
+                                
+                                for i, q in enumerate(qs_ex):
+                                    blk = blocks[i] if i < len(blocks) else ""
+                                    if q["type"] == "TL":
+                                        # Trích xuất phần bài làm của học sinh trong block
+                                        bai_lam_hs = ""
+                                        if "): " in blk:
+                                            _, _, phan_sau = blk.partition("): ")
+                                            bai_lam_hs, _, _ = phan_sau.partition("\nAI:")
+                                        
+                                        sc, fb = grade_ai(q["text"], q["rubric"], q["score"], bai_lam_hs)
+                                        d_tl_moi += sc
+                                        new_fbs.append(f"Câu {i+1}: {fb} ({sc}đ)")
+                                        new_ct.append(f"Câu {i+1} (TL - {sc}đ): {bai_lam_hs}\nAI: {fb}")
+                                    else:
+                                        new_ct.append(blk)
+                                
+                                d_tn_cu = float(row["DiemTN"] or 0)
+                                d_tru_cu = float(row["DiemTru"] or 0)
+                                if d_tru_cu > 0:
+                                    new_fbs.insert(0, f"Thoát màn hình {int(d_tru_cu/2)} lần (-{d_tru_cu}đ)")
+                                
+                                tong_moi = max(0.0, round(d_tn_cu + d_tl_moi - d_tru_cu, 2))
+                                df_r.at[idx, "DiemTL"] = str(round(d_tl_moi, 2))
+                                df_r.at[idx, "TongDiem"] = str(tong_moi)
+                                df_r.at[idx, "NhanXetAI"] = " | ".join(new_fbs)
+                                df_r.at[idx, "ChiTietBaiLam"] = "\n\n".join(new_ct)
+                                so_bai_sua += 1
+                                
+                    if so_bai_sua > 0:
+                        save_df("results", df_r)
+                        st.success(f"Đã chấm lại thành công {so_bai_sua} bài thi bị lỗi AI!")
+                        st.rerun()
+                    else:
+                        st.info("Không có bài thi nào trong danh sách lọc bị lỗi AI.")
+
+                st.divider()
                 if not df_v.empty:
                     ds_pdf = [f"{idx} - {r['HoTen']} ({r['Lop']} - {r['TenDe']})" for idx, r in df_v.iterrows()]
                     mc = st.selectbox("Xuất PDF học sinh:", ds_pdf)
                     rhs = df_v.loc[int(list(mc.split(" - ")).pop(0))].to_dict()
-                    st.download_button("📄 Tải PDF", create_pdf_report(rhs), f"BaiLam_{rhs['HoTen']}.pdf", "application/pdf")
+                    st.download_button("📄 Tải PDF bài làm & kết quả", create_pdf_report(rhs), f"BaiLam_{rhs['HoTen']}.pdf", "application/pdf", type="primary")
 
 elif role == "Học sinh làm bài":
     st.title("✍️ Khu Vực Làm Bài Kiểm Tra")
