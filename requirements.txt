@@ -4,3 +4,4 @@ google-genai
 openpyxl
 fpdf2
 supabase
+qrcode
