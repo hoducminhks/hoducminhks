@@ -586,27 +586,48 @@ elif role == "Học sinh làm bài":
                     v_str = st.text_input("V_TRACKER", value="0", label_visibility="collapsed")
                     st.markdown("<style>div[data-testid='stTextInput']:has(input[aria-label='V_TRACKER']){display:none !important;}</style>", unsafe_allow_html=True)
 
+                    is_locked = st.session_state.get("exam_submitted", False)
+                    confirm_step = st.session_state.get("confirm_submit", False)
+
                     with st.form("exam_form"):
                         ans_map = {}
                         for i, q in enumerate(qs):
                             st.markdown(f"**Câu {i+1} ({q['score']}đ):** {q['text']}")
                             if q["type"] == "TN":
                                 opts = [f"{k}. {v}" for k, v in q["options"].items()]
-                                chon = st.radio("Chọn:", opts, key=f"q_{i}", index=None)
+                                chon = st.radio("Chọn:", opts, key=f"q_{i}", index=None, disabled=is_locked)
                                 ans_map[i] = list(chon.split(".")).pop(0) if chon else ""
                             elif q["type"] == "DS":
                                 sa = {}
                                 for k in ["a", "b", "c", "d"]:
                                     ct, cr = st.columns(2)
                                     ct.write(f"**{k})** {q['sub_questions'][k]}")
-                                    sa[k] = cr.radio(f"{k}", ["Đúng", "Sai"], key=f"q_{i}_{k}", index=None, horizontal=True, label_visibility="collapsed")
+                                    sa[k] = cr.radio(f"{k}", ["Đúng", "Sai"], key=f"q_{i}_{k}", index=None, horizontal=True, label_visibility="collapsed", disabled=is_locked)
                                 ans_map[i] = sa
                             else:
-                                ans_map[i] = st.text_area("Trả lời:", key=f"q_{i}")
-                        submitted = st.form_submit_button("🚀 NỘP BÀI & CHẤM ĐIỂM", type="primary")
+                                ans_map[i] = st.text_area("Trả lời:", key=f"q_{i}", disabled=is_locked)
 
-                    if submitted:
-                        with st.spinner("Đang chấm điểm..."):
+                        btn_label = "✅ ĐÃ NỘP BÀI" if is_locked else "🚀 NỘP BÀI & CHẤM ĐIỂM"
+                        submitted = st.form_submit_button(btn_label, type="primary", disabled=is_locked)
+
+                    if submitted and not is_locked:
+                        st.session_state.confirm_submit = True
+                        st.rerun()
+
+                    if confirm_step and not is_locked:
+                        st.warning("⚠️ **XÁC NHẬN NỘP BÀI:** Em có chắc chắn muốn nộp bài không? Sau khi xác nhận sẽ không thể sửa lại bài làm.")
+                        col_cf1, col_cf2 = st.columns(2)
+                        if col_cf1.button("✅ Xác nhận nộp bài", type="primary"):
+                            st.session_state.confirm_submit = False
+                            st.session_state.exam_submitted = True
+                            st.rerun()
+                        if col_cf2.button("❌ Hủy, quay lại làm tiếp"):
+                            st.session_state.confirm_submit = False
+                            st.rerun()
+
+                    if is_locked and not st.session_state.get("graded_done", False):
+                        components.html("<script>const pW=window.parent; pW._sub=true; if(pW._vh){pW.document.removeEventListener('visibilitychange', pW._vh);}</script>", height=0)
+                        with st.spinner("Đang chấm điểm và lưu kết quả..."):
                             d_tn, d_tl, fbs, ct_list = 0.0, 0.0, [], []
                             b_ds = {0: 0.0, 1: 0.1, 2: 0.25, 3: 0.5, 4: 1.0}
                             for i, q in enumerate(qs):
@@ -636,7 +657,14 @@ elif role == "Học sinh làm bài":
                             cols_r = ["Lop", "HoTen", "TenDe", "DiemTN", "DiemTL", "DiemTru", "TongDiem", "NhanXetAI", "ChiTietBaiLam"]
                             df_rs = load_df("results", cols_r)
                             save_df("results", pd.concat([df_rs, pd.DataFrame([row_d])], ignore_index=True))
-                            st.session_state.exam_started = False
-                            components.html("<script>const pW=window.parent; pW._sub=true; if(pW._vh){pW.document.removeEventListener('visibilitychange', pW._vh);}</script>", height=0)
-                            st.success(f"Hoàn thành! Tổng điểm: {tong} (TN: {d_tn}đ | TL: {d_tl}đ | Trừ: -{dt}đ)")
-                            st.download_button("📄 Tải phiếu PDF", create_pdf_report(row_d), f"KetQua_{s_ten}.pdf", "application/pdf")
+                            st.session_state.graded_done = True
+                            st.session_state.last_result = row_d
+                            st.session_state.last_fbs = fbs
+                            st.rerun()
+
+                    if is_locked and st.session_state.get("graded_done", False):
+                        res_d = st.session_state.last_result
+                        st.success(f"Hoàn thành! Tổng điểm: {res_d['TongDiem']} (TN: {res_d['DiemTN']}đ | TL: {res_d['DiemTL']}đ | Trừ: -{res_d['DiemTru']}đ)")
+                        st.download_button("📄 Tải phiếu PDF", create_pdf_report(res_d), f"KetQua_{s_ten}.pdf", "application/pdf")
+                        if st.session_state.get("last_fbs"):
+                            st.info("Chi tiết nhận xét:\n" + "\n".join(st.session_state.last_fbs))
