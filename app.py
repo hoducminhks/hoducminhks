@@ -11,6 +11,21 @@ from fpdf import FPDF
 from google import genai
 
 st.set_page_config(page_title="HỆ THỐNG KIỂM TRA", layout="wide")
+st.markdown("""
+<style>
+    html, body, [class*="css"], .stMarkdown p, .stRadio label, .stTextArea textarea, .stTextInput input, .stSelectbox div {
+        font-size: 20px !important;
+        line-height: 1.6 !important;
+    }
+    [data-testid="stToolbar"] {display: none !important;}
+    [data-testid="stDecoration"] {display: none !important;}
+    [data-testid="stStatusWidget"] {display: none !important;}
+    .stAppDeployButton {display: none !important;}
+    button[kind="manageApp"] {display: none !important;}
+    div[class*="manageApp"] {display: none !important;}
+    footer {visibility: hidden !important;}
+</style>
+""", unsafe_allow_html=True)
 
 FONT_PATH = "DejaVuSans.ttf"
 if os.path.exists(FONT_PATH) and os.path.getsize(FONT_PATH) < 50000:
@@ -622,5 +637,6 @@ elif role == "Học sinh làm bài":
                             df_rs = load_df("results", cols_r)
                             save_df("results", pd.concat([df_rs, pd.DataFrame([row_d])], ignore_index=True))
                             st.session_state.exam_started = False
+                            components.html("<script>const pW=window.parent; pW._sub=true; if(pW._vh){pW.document.removeEventListener('visibilitychange', pW._vh);}</script>", height=0)
                             st.success(f"Hoàn thành! Tổng điểm: {tong} (TN: {d_tn}đ | TL: {d_tl}đ | Trừ: -{dt}đ)")
                             st.download_button("📄 Tải phiếu PDF", create_pdf_report(row_d), f"KetQua_{s_ten}.pdf", "application/pdf")
