@@ -532,6 +532,9 @@ elif role == "Học sinh làm bài":
                         st.session_state.current_exam = s_de
                         st.session_state.exam_started = True
                         st.session_state.start_ts = int(time.time())
+                        st.session_state.exam_submitted = False
+                        st.session_state.confirm_submit = False
+                        st.session_state.graded_done = False
                         st.rerun()
                 else:
                     s_de = st.session_state.current_exam
