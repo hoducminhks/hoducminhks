@@ -188,14 +188,30 @@ def create_pdf_report(row_data):
     pdf.multi_cell(0, 7, safe_txt(f"CHI TIẾT BÀI LÀM:\n{row_data.get('ChiTietBaiLam', '')}"))
     return bytes(pdf.output())
 def render_exam_creator(creator_name, allowed_subjects=None, key_prefix="adm"):
-    c1, c2, c3, c4 = st.columns([1, 2, 3, 1])
+    c1, c2, c3, c4 = st.columns([1, 2.2, 3, 1])
     khoi_sel = c1.selectbox("Khối lớp:", ["6", "7", "8", "9", "10", "11", "12"], key=f"{key_prefix}_khoi")
+    
+    # Tự động tổng hợp danh sách môn học chuẩn hóa từ bảng Giáo viên
     if allowed_subjects:
-        mon_sel = c2.selectbox("Môn học:", allowed_subjects, key=f"{key_prefix}_mon")
+        ds_mon_chuan = sorted(list(set([m.strip() for m in allowed_subjects if m.strip()])))
     else:
-        mon_sel = c2.text_input("Môn học (VD: Tin học):", key=f"{key_prefix}_mon_txt").strip()
+        df_gv_mon = load_df("teachers", ["MonDay"])
+        mon_set = set()
+        for raw_m in df_gv_mon["MonDay"]:
+            for m_item in str(raw_m).split(","):
+                if m_item.strip():
+                    mon_set.add(m_item.strip())
+        ds_mon_chuan = sorted(list(mon_set))
+
+    if ds_mon_chuan:
+        mon_sel = c2.selectbox("Môn học:", ds_mon_chuan, key=f"{key_prefix}_mon")
+    else:
+        c2.warning("Chưa có môn học nào!")
+        mon_sel = ""
+
     ex_name = c3.text_input("Tên bài kiểm tra:", key=f"{key_prefix}_tende").strip()
     ex_time = c4.number_input("Phút:", 1, 180, 15, key=f"{key_prefix}_time")
+
 
     state_q_key = f"{key_prefix}_tmp_q"
     if state_q_key not in st.session_state:
