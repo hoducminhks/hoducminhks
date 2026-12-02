@@ -473,6 +473,11 @@ if role == "Giáo viên quản lý":
 
                     st.divider()
                     with st.expander("⚠️ Khu vực xóa hàng loạt bài làm"):
+                        if st.button("🧹 Xóa các bài nộp trùng lặp (Giữ lại lần nộp đầu tiên)"):
+                            df_dedup = df_r.drop_duplicates(subset=["Lop", "HoTen", "TenDe"], keep="first").reset_index(drop=True)
+                            save_df("results", df_dedup)
+                            st.success(f"Đã dọn sạch {len(df_r) - len(df_dedup)} bài nộp trùng lặp!")
+                            st.rerun()
                         st.warning(f"Thao tác này sẽ xóa toàn bộ **{len(df_v)} bài làm** đang hiển thị theo bộ lọc hiện tại (Lớp: {cl} | Đề: {cd}) và không thể khôi phục.")
                         if st.button(f"🔥 XÓA TẤT CẢ ({len(df_v)} BÀI LÀM ĐANG LỌC)"):
                             df_con_lai = df_r.drop(index=df_v.index).reset_index(drop=True)
@@ -657,9 +662,13 @@ elif role == "Học sinh làm bài":
                                 fbs.insert(0, f"Thoát màn hình {slt} lần (-{dt}đ)")
 
                             row_d = {"Lop": s_lop, "HoTen": s_ten, "TenDe": s_de, "DiemTN": d_tn, "DiemTL": d_tl, "DiemTru": dt, "TongDiem": tong, "NhanXetAI": " | ".join(fbs), "ChiTietBaiLam": "\n\n".join(ct_list)}
-                            cols_r = ["Lop", "HoTen", "TenDe", "DiemTN", "DiemTL", "DiemTru", "TongDiem", "NhanXetAI", "ChiTietBaiLam"]
-                            df_rs = load_df("results", cols_r)
-                            save_df("results", pd.concat([df_rs, pd.DataFrame([row_d])], ignore_index=True))
+                            # Kiểm tra trực tiếp trên Supabase xem học sinh đã có điểm bài này chưa
+                            check_exist = get_db().table("results").select("HoTen").eq("Lop", s_lop).eq("HoTen", s_ten).eq("TenDe", s_de).execute()
+                            if not check_exist.data:
+                                get_db().table("results").insert([row_d]).execute()
+                            else:
+                                st.warning("⚠️ Hệ thống ghi nhận em đã nộp bài này trước đó, kết quả đầu tiên được giữ nguyên.")
+
                             st.session_state.graded_done = True
                             st.session_state.last_result = row_d
                             st.session_state.last_fbs = fbs
