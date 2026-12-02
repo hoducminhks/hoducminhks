@@ -646,39 +646,6 @@ elif role == "Giáo viên bộ môn":
             my_exams = {k: v for k, v in exams.items() if v.get("mon") in mon_list}
             render_exam_editor(my_exams, key_prefix="gv")
 
-            if my_exams:
-                edn = st.selectbox("Chọn đề sửa:", list(my_exams.keys()), key="gv_sel_sua")
-                raw_ex = my_exams[edn]
-                new_dur = st.number_input("Thời gian (phút):", 1, 180, int(raw_ex.get("duration", 15)), key=f"gv_dur_{edn}")
-                if st.button("🗑️ Xóa đề này", key="gv_del_ex"):
-                    get_db().table("exams").delete().eq("MaDe", edn).execute()
-                    st.rerun()
-                up_q = []
-                for i, q in enumerate(raw_ex.get("questions", [])):
-                    nt = st.text_area(f"Câu {i+1}:", q["text"], key=f"gv_t_{edn}_{i}")
-                    if q["type"] == "TN":
-                        ns = st.number_input(f"Điểm {i+1}:", 0.1, 10.0, float(q["score"]), 0.05, key=f"gv_s_{edn}_{i}")
-                        ca, cb = st.columns(2)
-                        na, nb = ca.text_input("A:", q["options"]["A"], key=f"gv_a_{edn}_{i}"), cb.text_input("B:", q["options"]["B"], key=f"gv_b_{edn}_{i}")
-                        nc, nd = ca.text_input("C:", q["options"]["C"], key=f"gv_c_{edn}_{i}"), cb.text_input("D:", q["options"]["D"], key=f"gv_d_{edn}_{i}")
-                        ncr = st.selectbox("Đúng:", ["A", "B", "C", "D"], index=["A", "B", "C", "D"].index(q["correct"]), key=f"gv_cr_{edn}_{i}")
-                        up_q.append({"type": "TN", "text": nt, "score": ns, "options": {"A": na, "B": nb, "C": nc, "D": nd}, "correct": ncr})
-                    elif q["type"] == "DS":
-                        nsubs, nans = {}, {}
-                        for k in ["a", "b", "c", "d"]:
-                            c_1, c_2 = st.columns([3, 1])
-                            nsubs[k] = c_1.text_input(f"Ý {k}):", q["sub_questions"][k], key=f"gv_eds_{edn}_{i}_{k}")
-                            is_dung = any(x in str(q["answers"].get(k, "")).upper() for x in ["ĐÚNG", "DUNG", "TRUE"]) or str(q["answers"].get(k, "")).strip().upper() in ["Đ", "D"]
-                            nans[k] = c_2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], index=0 if is_dung else 1, key=f"gv_eda_{edn}_{i}_{k}")
-                        up_q.append({"type": "DS", "text": nt, "score": 1.0, "sub_questions": nsubs, "answers": nans})
-                    else:
-                        ns = st.number_input(f"Điểm {i+1}:", 0.25, 10.0, float(q["score"]), 0.25, key=f"gv_s_{edn}_{i}")
-                        nrb = st.text_area("Tiêu chí AI:", q.get("rubric", ""), key=f"gv_rb_{edn}_{i}")
-                        up_q.append({"type": "TL", "text": nt, "score": ns, "rubric": nrb})
-                if st.button("💾 LƯU THAY ĐỔI", type="primary", key="gv_save_ed"):
-                    save_exam_item(edn, raw_ex["khoi"], raw_ex["mon"], raw_ex["tende"], raw_ex["nguoitao"], {"duration": int(new_dur), "questions": up_q})
-                    st.success("Đã cập nhật đề thi!")
-
         with gt3:
             st.subheader("📊 Bảng Điểm Môn Dạy & Xuất Phiếu Bài Làm PDF")
             df_r = load_df("results", ["Khoi", "Lop", "HoTen", "Mon", "TenDe", "DiemTN", "DiemTL", "DiemTru", "TongDiem", "NhanXetAI", "ChiTietBaiLam"])
