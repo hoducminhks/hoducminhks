@@ -529,41 +529,6 @@ if role == "Quản trị viên":
             st.subheader("✏️ Chỉnh Sửa / Xóa Đề Kiểm Tra")
             render_exam_editor(load_exams(), key_prefix="adm")
 
-            if exams:
-                edn = st.selectbox("Chọn đề cần sửa:", list(exams.keys()), key="adm_sel_sua")
-                raw_ex = exams[edn]
-                cur_dur = int(raw_ex.get("duration", 15))
-                cur_qs = raw_ex.get("questions", [])
-                new_dur = st.number_input("Thời gian làm bài (phút):", 1, 180, cur_dur, key=f"adm_dur_{edn}")
-                if st.button("🗑️ Xóa đề thi này", key="adm_del_ex"):
-                    get_db().table("exams").delete().eq("MaDe", edn).execute()
-                    st.rerun()
-                up_q = []
-                for i, q in enumerate(cur_qs):
-                    nt = st.text_area(f"Câu {i+1} ({q['type']}):", q["text"], key=f"adm_t_{edn}_{i}")
-                    if q["type"] == "TN":
-                        ns = st.number_input(f"Điểm câu {i+1}:", 0.1, 10.0, float(q["score"]), 0.05, key=f"adm_s_{edn}_{i}")
-                        ca, cb = st.columns(2)
-                        na, nb = ca.text_input("A:", q["options"]["A"], key=f"adm_a_{edn}_{i}"), cb.text_input("B:", q["options"]["B"], key=f"adm_b_{edn}_{i}")
-                        nc, nd = ca.text_input("C:", q["options"]["C"], key=f"adm_c_{edn}_{i}"), cb.text_input("D:", q["options"]["D"], key=f"adm_d_{edn}_{i}")
-                        ncr = st.selectbox("Đúng:", ["A", "B", "C", "D"], index=["A", "B", "C", "D"].index(q["correct"]), key=f"adm_cr_{edn}_{i}")
-                        up_q.append({"type": "TN", "text": nt, "score": ns, "options": {"A": na, "B": nb, "C": nc, "D": nd}, "correct": ncr})
-                    elif q["type"] == "DS":
-                        nsubs, nans = {}, {}
-                        for k in ["a", "b", "c", "d"]:
-                            c_1, c_2 = st.columns([3, 1])
-                            nsubs[k] = c_1.text_input(f"Ý {k}):", q["sub_questions"][k], key=f"adm_eds_{edn}_{i}_{k}")
-                            is_dung = any(x in str(q["answers"].get(k, "")).upper() for x in ["ĐÚNG", "DUNG", "TRUE"]) or str(q["answers"].get(k, "")).strip().upper() in ["Đ", "D"]
-                            nans[k] = c_2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], index=0 if is_dung else 1, key=f"adm_eda_{edn}_{i}_{k}")
-                        up_q.append({"type": "DS", "text": nt, "score": 1.0, "sub_questions": nsubs, "answers": nans})
-                    else:
-                        ns = st.number_input(f"Điểm câu {i+1}:", 0.25, 10.0, float(q["score"]), 0.25, key=f"adm_s_{edn}_{i}")
-                        nrb = st.text_area("Tiêu chí AI:", q.get("rubric", ""), key=f"adm_rb_{edn}_{i}")
-                        up_q.append({"type": "TL", "text": nt, "score": ns, "rubric": nrb})
-                if st.button("💾 LƯU THAY ĐỔI ĐỀ", type="primary", key="adm_save_edit"):
-                    save_exam_item(edn, raw_ex["khoi"], raw_ex["mon"], raw_ex["tende"], raw_ex["nguoitao"], {"duration": int(new_dur), "questions": up_q})
-                    st.success("Đã cập nhật đề thi!")
-
         with t_diem:
             st.subheader("📊 Bảng Điểm Toàn Trường, Xuất PDF & Chấm Lại AI")
             df_r = load_df("results", ["Khoi", "Lop", "HoTen", "Mon", "TenDe", "DiemTN", "DiemTL", "DiemTru", "TongDiem", "NhanXetAI", "ChiTietBaiLam"])
