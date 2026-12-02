@@ -288,19 +288,37 @@ if role == "Quản trị viên":
 
         with t_hs:
             st.subheader("➕ Thêm Lớp & Danh Sách Học Sinh")
-            c1, c2, c3 = st.columns(3)
-            in_khoi = c1.selectbox("Chọn Khối:", ["6", "7", "8", "9", "10", "11", "12"], key="adm_k")
-            in_lop = c2.text_input("Tên Lớp (VD: 6A, 7B):", key="adm_l").strip()
-            in_mk = c3.text_input("Mật khẩu khởi tạo:", value="123456", key="adm_mk").strip()
-            in_ds = st.text_area("Danh sách họ tên học sinh (mỗi em 1 dòng):", key="adm_ds")
-            if st.button("💾 Lưu danh sách lớp", type="primary"):
-                if in_lop and in_ds:
+            
+            def handle_save_class_admin():
+                k_val = st.session_state.get("adm_k", "6")
+                l_val = st.session_state.get("adm_l", "").strip()
+                mk_val = st.session_state.get("adm_mk", "123456").strip() or "123456"
+                ds_val = st.session_state.get("adm_ds", "").strip()
+                if l_val and ds_val:
                     df_old = load_df("students", ["Khoi", "Lop", "HoTen", "MatKhau"])
-                    names = [n.strip() for n in in_ds.split("\n") if n.strip()]
-                    df_new = pd.DataFrame({"Khoi": [in_khoi]*len(names), "Lop": [in_lop]*len(names), "HoTen": names, "MatKhau": [in_mk or "123456"]*len(names)})
+                    names = [n.strip() for n in ds_val.split("\n") if n.strip()]
+                    df_new = pd.DataFrame({
+                        "Khoi": [k_val] * len(names),
+                        "Lop": [l_val] * len(names),
+                        "HoTen": names,
+                        "MatKhau": [mk_val] * len(names)
+                    })
                     save_df("students", pd.concat([df_old, df_new], ignore_index=True))
-                    st.success(f"Đã thêm {len(names)} học sinh vào lớp {in_lop} (Khối {in_khoi})!")
-                    st.rerun()
+                    st.session_state["adm_l"] = ""
+                    st.session_state["adm_ds"] = ""
+                    st.session_state["adm_msg"] = f"Đã thêm {len(names)} học sinh vào lớp {l_val} (Khối {k_val})!"
+
+            c1, c2, c3 = st.columns(3)
+            c1.selectbox("Chọn Khối:", ["6", "7", "8", "9", "10", "11", "12"], key="adm_k")
+            c2.text_input("Tên Lớp (VD: 6A, 7B):", key="adm_l")
+            c3.text_input("Mật khẩu khởi tạo:", value="123456", key="adm_mk")
+            st.text_area("Danh sách họ tên học sinh (mỗi em 1 dòng):", key="adm_ds")
+            st.button("💾 Lưu danh sách lớp", type="primary", on_click=handle_save_class_admin)
+
+            if st.session_state.get("adm_msg"):
+                st.success(st.session_state["adm_msg"])
+                st.session_state["adm_msg"] = ""
+
 
             st.divider()
             df_all_s = load_df("students", ["Khoi", "Lop", "HoTen", "MatKhau"])
