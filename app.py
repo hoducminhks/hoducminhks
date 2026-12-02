@@ -370,7 +370,7 @@ if role == "Quản trị viên":
                     st.session_state["gv_msg"] = f"Đã lưu tài khoản giáo viên {ten}!"
 
             cg1, cg2, cg3, cg4 = st.columns([2, 2.5, 1.8, 3.2])
-            cg1.text_input("Tên đăng nhập (VD: minh_tin):", key="gv_tk")
+            cg1.text_input("Tên đăng nhập:", key="gv_tk")
             cg2.text_input("Họ và tên GV:", key="gv_ten")
             cg3.text_input("Mật khẩu:", value="123456", key="gv_mk")
             cg4.text_input("Môn phụ trách (cách nhau dấu phẩy):", placeholder="VD: Tin học, Toán", key="gv_mon")
