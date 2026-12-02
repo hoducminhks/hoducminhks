@@ -202,8 +202,10 @@ def create_pdf_report(row_data):
     pdf.ln(4)
     pdf.multi_cell(0, 7, safe_txt(f"Nhận xét & Ghi chú:\n{row_data.get('NhanXetAI', '')}"))
     pdf.ln(4)
-    pdf.multi_cell(0, 7, safe_txt(f"CHI TIẾT BÀI LÀM:\n{row_data.get('ChiTietBaiLam', '')}"))
+    chi_tiet_hien_thi = str(row_data.get('ChiTietBaiLam', '')).replace("\nAI:", "\nNhận xét của giáo viên:")
+    pdf.multi_cell(0, 7, safe_txt(f"CHI TIẾT BÀI LÀM:\n{chi_tiet_hien_thi}"))
     return bytes(pdf.output())
+    
 def render_exam_creator(creator_name, allowed_subjects=None, key_prefix="adm"):
     c1, c2, c3, c4 = st.columns([1, 2.2, 3, 1])
     khoi_sel = c1.selectbox("Khối lớp:", ["6", "7", "8", "9", "10", "11", "12"], key=f"{key_prefix}_khoi")
