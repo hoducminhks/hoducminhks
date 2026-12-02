@@ -679,7 +679,7 @@ elif role == "Giáo viên bộ môn":
         with gt2:
             exams = load_exams()
             my_exams = {k: v for k, v in exams.items() if v.get("mon") in mon_list}
-         render_exam_editor(my_exams, key_prefix="gv")
+            render_exam_editor(my_exams, key_prefix="gv")
 
             if my_exams:
                 edn = st.selectbox("Chọn đề sửa:", list(my_exams.keys()), key="gv_sel_sua")
