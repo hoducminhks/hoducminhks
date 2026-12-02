@@ -796,41 +796,58 @@ elif role == "Học sinh làm bài":
                     sid = str(st.session_state.get("start_ts", 0))
                     rem = max(0, dur * 60 - int(time.time() - st.session_state.start_ts))
 
+                    sb_url = str(st.secrets["SUPABASE_URL"]).strip()
+                    sb_key = str(st.secrets["SUPABASE_KEY"]).strip()
+
                     html_code = """
-                    <div style="background:#fff3cd; border:2px solid #ffc107; padding:10px; border-radius:8px; font-family:sans-serif;">
-                        <div style="display:flex; justify-content:space-between;">
-                            <b>⏳ Còn lại: <span id="timer" style="color:red;">--:--</span></b>
-                            <b style="color:red;">🚨 Thoát màn hình: <span id="v_c">0</span> lần (-<span id="v_p">0</span>đ)</b>
+                    <div style="background:#fff3cd; border:2px solid #ffc107; padding:12px; border-radius:8px; font-family:sans-serif;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <b>⏳ Còn lại: <span id="timer" style="color:red; font-size:22px;">--:--</span></b>
+                            <b style="color:red; font-size:18px;">🚨 Thoát màn hình: <span id="v_c">0</span> lần (-<span id="v_p">0</span>đ)</b>
                         </div>
-                        <div id="wb" style="display:none; color:#721c24; margin-top:5px;">⚠️ Cảnh báo: Em vừa rời màn hình thi (-2đ)!</div>
+                        <div id="wb" style="display:none; color:#721c24; margin-top:6px; font-weight:bold;">
+                            ⚠️ CẢNH BÁO: Em vừa rời màn hình thi! Hệ thống đã ghi nhận trừ 2.0 điểm/lần vào máy chủ.
+                        </div>
                     </div>
                     <script>
                         const pW = window.parent, pD = pW.document, sk = 'v_SID_VAL';
+                        const sbUrl = 'SB_URL_VAL', sbKey = 'SB_KEY_VAL';
                         let s = REM_VAL; pW._sub = false;
-                        function sync() {
+
+                        function pushViolationToCloud(count) {
+                            fetch(sbUrl + '/rest/v1/violations', {
+                                method: 'POST',
+                                headers: {
+                                    'apikey': sbKey,
+                                    'Authorization': 'Bearer ' + sbKey,
+                                    'Content-Type': 'application/json',
+                                    'Prefer': 'resolution=merge-duplicates'
+                                },
+                                body: JSON.stringify({ SessionID: 'SID_VAL', SoLan: count }),
+                                keepalive: true
+                            }).catch(() => {});
+                        }
+
+                        function updateUI() {
                             let v = parseInt(sessionStorage.getItem(sk) || '0');
                             document.getElementById('v_c').innerText = v;
                             document.getElementById('v_p').innerText = v * 2;
                             if (v > 0) document.getElementById('wb').style.display = 'block';
-                            const inp = pD.querySelector('input[aria-label="V_TRACKER"]');
-                            if (inp && inp.value !== v.toString()) {
-                                const nativeSetter = Object.getOwnPropertyDescriptor(pW.HTMLInputElement.prototype, 'value').set;
-                                nativeSetter.call(inp, v.toString());
-                                inp.dispatchEvent(new Event('input', { bubbles: true }));
-                                inp.dispatchEvent(new Event('change', { bubbles: true }));
-                            }
                         }
+
                         if (pW._vh) pD.removeEventListener("visibilitychange", pW._vh);
                         pW._vh = function() {
                             if (pD.hidden && !pW._sub) {
-                                sessionStorage.setItem(sk, parseInt(sessionStorage.getItem(sk) || '0') + 1);
-                                sync();
+                                let v = parseInt(sessionStorage.getItem(sk) || '0') + 1;
+                                sessionStorage.setItem(sk, v);
+                                updateUI();
+                                pushViolationToCloud(v);
                             }
                         };
                         pD.addEventListener("visibilitychange", pW._vh);
-                        sync();
+                        updateUI();
+
                         setInterval(() => {
-                            sync();
                             if (s > 0) s--;
                             let m = Math.floor(s/60), sc = s%60;
                             document.getElementById('timer').innerText = (m<10?'0':'')+m+':'+(sc<10?'0':'')+sc;
@@ -840,13 +857,9 @@ elif role == "Học sinh làm bài":
                             }
                         }, 1000);
                     </script>
-                    """.replace("SID_VAL", sid).replace("REM_VAL", str(rem))
-                    components.html(html_code, height=95)
+                    """.replace("SID_VAL", sid).replace("REM_VAL", str(rem)).replace("SB_URL_VAL", sb_url).replace("SB_KEY_VAL", sb_key)
+                    components.html(html_code, height=105)
 
-                    v_str = st.text_input("V_TRACKER", key=f"v_trk_{sid}", label_visibility="collapsed")
-                    st.markdown("<style>div[data-testid='stTextInput']:has(input[aria-label='V_TRACKER']){display:none !important;}</style>", unsafe_allow_html=True)
-                    if str(v_str).isdigit() and int(v_str) > st.session_state.get("max_v", 0):
-                        st.session_state["max_v"] = int(v_str)
 
                     is_locked = st.session_state.get("exam_submitted", False)
                     confirm_step = st.session_state.get("confirm_submit", False)
@@ -946,7 +959,9 @@ elif role == "Học sinh làm bài":
                                     fbs.append(f"Câu {i+1}: {fb} ({sc}đ)")
                                     ct_list.append(f"Câu {i+1} (TL - {sc}đ): {a}\nAI: {fb}")
 
-                            slt = max(int(v_str) if str(v_str).isdigit() else 0, st.session_state.get("max_v", 0))
+                            v_res = get_db().table("violations").select("SoLan").eq("SessionID", sid).execute()
+                            slt = int(list(v_res.data).pop(0)["SoLan"]) if v_res.data else 0
+
                             dt = slt * 2.0
                             d_tn = round(d_tn, 2)
                             tong = max(0.0, round(d_tn + d_tl - dt, 2))
