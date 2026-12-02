@@ -599,6 +599,7 @@ elif role == "Giáo viên bộ môn":
                     st.success("Đã cập nhật đề thi!")
 
         with gt3:
+            st.subheader("📊 Bảng Điểm Môn Dạy & Xuất Phiếu Bài Làm PDF")
             df_r = load_df("results", ["Khoi", "Lop", "HoTen", "Mon", "TenDe", "DiemTN", "DiemTL", "DiemTru", "TongDiem", "NhanXetAI", "ChiTietBaiLam"])
             df_gv_r = df_r[df_r["Mon"].isin(mon_list)]
             if df_gv_r.empty:
@@ -608,10 +609,55 @@ elif role == "Giáo viên bộ môn":
                 cl = c1.selectbox("Lớp:", ["Tất cả"] + sorted(df_gv_r["Lop"].unique().tolist()), key="gv_fl")
                 cd = c2.selectbox("Đề:", ["Tất cả"] + sorted(df_gv_r["TenDe"].unique().tolist()), key="gv_fd")
                 df_v = df_gv_r.copy()
-                if cl != "Tất cả": df_v = df_v[df_v["Lop"] == cl]
-                if cd != "Tất cả": df_v = df_v[df_v["TenDe"] == cd]
+                if cl != "Tất cả":
+                    df_v = df_v[df_v["Lop"] == cl]
+                if cd != "Tất cả":
+                    df_v = df_v[df_v["TenDe"] == cd]
+
                 st.dataframe(df_v.drop(columns=["ChiTietBaiLam"], errors="ignore"), use_container_width=True)
-                st.download_button("📥 Tải Excel điểm môn dạy", df_v.drop(columns=["ChiTietBaiLam"], errors="ignore").to_csv(index=False).encode("utf-8-sig"), "Diem_BoMon.csv", "text/csv")
+                st.download_button(
+                    "📥 Tải Excel điểm môn dạy",
+                    df_v.drop(columns=["ChiTietBaiLam"], errors="ignore").to_csv(index=False).encode("utf-8-sig"),
+                    f"Diem_BoMon_{cl}_{cd}.csv".replace(" ", "_"),
+                    "text/csv"
+                )
+
+                if not df_v.empty:
+                    st.divider()
+                    st.markdown("#### 📄 Xuất Phiếu Bài Làm PDF (Cá nhân & Hàng loạt)")
+                    ds_chon = [f"{idx} - {r['HoTen']} ({r['Lop']} - {r['Mon']} - {r['TenDe']})" for idx, r in df_v.iterrows()]
+                    mc = st.selectbox("Chọn học sinh cần xuất PDF:", ds_chon, key="gv_mc")
+                    idx_sel = int(list(mc.split(" - ")).pop(0))
+                    rhs = df_v.loc[idx_sel].to_dict()
+
+                    ca1, ca2 = st.columns(2)
+                    ca1.download_button(
+                        "📄 Tải PDF bài làm của em này",
+                        create_pdf_report(rhs),
+                        f"BaiLam_{rhs['Lop']}_{rhs['HoTen']}.pdf".replace(" ", "_"),
+                        "application/pdf"
+                    )
+
+                    gv_zip_name = f"PDF_BoMon_{cl}_{cd}.zip".replace(" ", "_").replace("/", "-")
+                    if ca2.button(f"📦 Đóng gói {len(df_v)} file PDF đang lọc", key="gv_btn_zip"):
+                        zbuf = io.BytesIO()
+                        with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as zf:
+                            for stt, (_, r_it) in enumerate(df_v.iterrows(), 1):
+                                safe_pdf = f"{stt}_{r_it['Lop']}_{r_it['HoTen']}_{r_it['TenDe']}.pdf".replace(" ", "_").replace("/", "-")
+                                zf.writestr(safe_pdf, create_pdf_report(r_it.to_dict()))
+                        st.session_state["gv_zip_data"] = zbuf.getvalue()
+                        st.session_state["gv_zip_name"] = gv_zip_name
+
+                    if st.session_state.get("gv_zip_data") and st.session_state.get("gv_zip_name") == gv_zip_name:
+                        st.download_button(
+                            f"📥 Tải xuống gói ZIP ({gv_zip_name})",
+                            st.session_state["gv_zip_data"],
+                            gv_zip_name,
+                            "application/zip",
+                            type="primary",
+                            key="gv_dl_zip"
+                        )
+
 elif role == "Học sinh làm bài":
     st.title("✍️ Khu Vực Làm Bài Kiểm Tra")
     df_s = load_df("students", ["Khoi", "Lop", "HoTen", "MatKhau"])
