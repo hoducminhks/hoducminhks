@@ -470,6 +470,28 @@ if role == "Giáo viên quản lý":
                         save_df("results", df_con_lai)
                         st.success(f"Đã xóa bài làm của {rhs['HoTen']}!")
                         st.rerun()
+                    st.divider()
+                    st.markdown(f"#### 📦 Tải toàn bộ file PDF bài làm theo bộ lọc ({len(df_v)} học sinh)")
+                    target_zip_name = f"ToanBo_BaiLam_{cl}_{cd}.zip".replace(" ", "_").replace("/", "-")
+                    if st.button(f"⚙️ Đóng gói {len(df_v)} file PDF (Lớp: {cl} | Đề: {cd})"):
+                        import zipfile
+                        zip_buf = io.BytesIO()
+                        with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                            for stt, (_, r_item) in enumerate(df_v.iterrows(), start=1):
+                                pdf_data = create_pdf_report(r_item.to_dict())
+                                safe_name = f"{stt}_{r_item['Lop']}_{r_item['HoTen']}_{r_item['TenDe']}.pdf".replace(" ", "_").replace("/", "-")
+                                zf.writestr(safe_name, pdf_data)
+                        st.session_state["zip_pdfs_data"] = zip_buf.getvalue()
+                        st.session_state["zip_pdfs_name"] = target_zip_name
+
+                    if st.session_state.get("zip_pdfs_data") and st.session_state.get("zip_pdfs_name") == target_zip_name:
+                        st.download_button(
+                            label=f"📥 Tải xuống gói PDF ({target_zip_name})",
+                            data=st.session_state["zip_pdfs_data"],
+                            file_name=target_zip_name,
+                            mime="application/zip",
+                            type="primary"
+                        )
 
                     st.divider()
                     with st.expander("⚠️ Khu vực xóa hàng loạt bài làm"):
@@ -484,7 +506,7 @@ if role == "Giáo viên quản lý":
                             save_df("results", df_con_lai)
                             st.success("Đã xóa toàn bộ danh sách bài làm đang lọc!")
                             st.rerun()
-
+                        
 
 elif role == "Học sinh làm bài":
     st.title("✍️ Khu Vực Làm Bài Kiểm Tra")
