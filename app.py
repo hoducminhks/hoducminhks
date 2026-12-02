@@ -125,8 +125,9 @@ def parse_excel_exam(file):
         nd = str(r.get("CauHoi", "")).strip()
         if not nd:
             continue
+        diem_val = float(r.get("Diem", 0.5) or 0.5)
         if loai == "TN":
-            qs.append({"type": "TN", "text": nd, "score": float(r.get("Diem", 0.25) or 0.25), "options": {"A": str(r.get("A", "")), "B": str(r.get("B", "")), "C": str(r.get("C", "")), "D": str(r.get("D", ""))}, "correct": str(r.get("DapAn", "A")).strip().upper()})
+            qs.append({"type": "TN", "text": nd, "score": diem_val, "options": {"A": str(r.get("A", "")), "B": str(r.get("B", "")), "C": str(r.get("C", "")), "D": str(r.get("D", ""))}, "correct": str(r.get("DapAn", "A")).strip().upper()})
         elif loai in ["DS", "ĐS", "DUNG SAI", "ĐÚNG SAI", "ĐÚNG/SAI"]:
             raw_da = str(r.get("DapAn", "Đúng,Đúng,Đúng,Đúng")).replace(";", ",")
             al = []
@@ -142,9 +143,25 @@ def parse_excel_exam(file):
                 al.append("Đúng")
             a1, a2, a3, a4 = al[:4]
             qs.append({"type": "DS", "text": nd, "score": 1.0, "sub_questions": {"a": str(r.get("A", "")), "b": str(r.get("B", "")), "c": str(r.get("C", "")), "d": str(r.get("D", ""))}, "answers": {"a": a1, "b": a2, "c": a3, "d": a4}})
+        elif loai in ["GD", "GHÉP ĐÔI", "GHEP DOI"]:
+            lefts = [str(r.get("A", "")).strip(), str(r.get("B", "")).strip(), str(r.get("C", "")).strip(), str(r.get("D", "")).strip()]
+            rights = [x.strip() for x in str(r.get("DapAn", "")).split("|")]
+            while len(rights) < 4:
+                rights.append("")
+            pairs = []
+            for idx_p in range(4):
+                if lefts[idx_p] or rights[idx_p]:
+                    pairs.append({"left": lefts[idx_p], "right": rights[idx_p]})
+            qs.append({"type": "GD", "text": nd, "score": diem_val, "pairs": pairs})
+        elif loai in ["DK", "ĐIỀN KHUYẾT", "DIEN KHUYET"]:
+            blanks = [x.strip() for x in str(r.get("DapAn", "")).replace(";", ",").split(",") if x.strip()]
+            qs.append({"type": "DK", "text": nd, "score": diem_val, "blanks": blanks})
+        elif loai in ["TLN", "TRẢ LỜI NGẮN", "TRA LOI NGAN"]:
+            qs.append({"type": "TLN", "text": nd, "score": diem_val, "answer": str(r.get("DapAn", "")).strip()})
         elif loai == "TL":
             qs.append({"type": "TL", "text": nd, "score": float(r.get("Diem", 2.0) or 2.0), "rubric": str(r.get("DapAn", ""))})
     return qs
+
 
 def create_pdf_report(row_data):
     pdf = FPDF()
@@ -219,20 +236,32 @@ def render_exam_creator(creator_name, allowed_subjects=None, key_prefix="adm"):
 
     with st.expander("📂 Nạp nhanh đề & đáp án từ file Excel (.xlsx)", expanded=True):
         mau_df = pd.DataFrame([
-            {"Loai": "TN", "CauHoi": "Ví dụ câu hỏi trắc nghiệm?", "Diem": 0.25, "A": "ĐA A", "B": "ĐA B", "C": "ĐA C", "D": "ĐA D", "DapAn": "A"},
-            {"Loai": "DS", "CauHoi": "Ví dụ câu hỏi Đúng/Sai:", "Diem": 1.0, "A": "Ý a", "B": "Ý b", "C": "Ý c", "D": "Ý d", "DapAn": "Đúng,Sai,Đúng,Sai"},
-            {"Loai": "TL", "CauHoi": "Ví dụ câu hỏi tự luận?", "Diem": 2.0, "A": "", "B": "", "C": "", "D": "", "DapAn": "Đáp án mẫu / Tiêu chí chấm"}
+            {"Loai": "TN", "CauHoi": "Câu trắc nghiệm 4 lựa chọn?", "Diem": 0.25, "A": "ĐA A", "B": "ĐA B", "C": "ĐA C", "D": "ĐA D", "DapAn": "A"},
+            {"Loai": "DS", "CauHoi": "Câu hỏi Đúng/Sai:", "Diem": 1.0, "A": "Ý a", "B": "Ý b", "C": "Ý c", "D": "Ý d", "DapAn": "Đúng,Sai,Đúng,Sai"},
+            {"Loai": "GD", "CauHoi": "Ghép cột A với cột B tương ứng:", "Diem": 1.0, "A": "Vế trái 1", "B": "Vế trái 2", "C": "Vế trái 3", "D": "Vế trái 4", "DapAn": "Vế phải 1 | Vế phải 2 | Vế phải 3 | Vế phải 4"},
+            {"Loai": "DK", "CauHoi": "Điền từ vào chỗ trống: Thủ đô Việt Nam là ___ và nằm ở miền ___.", "Diem": 0.5, "A": "", "B": "", "C": "", "D": "", "DapAn": "Hà Nội, Bắc"},
+            {"Loai": "TLN", "CauHoi": "1 byte bằng bao nhiêu bit?", "Diem": 0.5, "A": "", "B": "", "C": "", "D": "", "DapAn": "8; 8 bit"},
+            {"Loai": "TL", "CauHoi": "Nêu cảm nhận của em...", "Diem": 2.0, "A": "", "B": "", "C": "", "D": "", "DapAn": "Tiêu chí chấm AI"}
         ])
         buf = io.BytesIO()
         mau_df.to_excel(buf, index=False)
-        st.download_button("📥 Tải file Excel mẫu chuẩn", buf.getvalue(), "Mau_De_Thi.xlsx", key=f"{key_prefix}_dl_mau")
+        st.download_button("📥 Tải file Excel mẫu chuẩn (Đủ 6 dạng câu)", buf.getvalue(), "Mau_De_Thi_6_Dang.xlsx", key=f"{key_prefix}_dl_mau")
         up_file = st.file_uploader("Chọn file Excel (.xlsx):", type=["xlsx"], key=f"{key_prefix}_up")
         if up_file and st.button("⬆️ Nạp câu hỏi từ file", key=f"{key_prefix}_btn_up"):
             st.session_state[state_q_key].extend(parse_excel_exam(up_file))
             st.success(f"Đã nạp thành công! Tổng số câu hiện tại: {len(st.session_state[state_q_key])}")
 
-    qt = st.selectbox("Hoặc thêm thủ công từng câu:", ["Trắc nghiệm 4 lựa chọn", "Trắc nghiệm Đúng/Sai (4 ý)", "Tự luận"], key=f"{key_prefix}_qt")
-    qtxt = st.text_area("Nội dung câu hỏi:", key=f"{key_prefix}_qtxt")
+    ds_dang_cau = [
+        "Trắc nghiệm 4 lựa chọn",
+        "Trắc nghiệm Đúng/Sai (4 ý)",
+        "Ghép đôi (Nối cột)",
+        "Điền khuyết",
+        "Trả lời ngắn",
+        "Tự luận (AI chấm)"
+    ]
+    qt = st.selectbox("Hoặc thêm thủ công từng câu:", ds_dang_cau, key=f"{key_prefix}_qt")
+    qtxt = st.text_area("Nội dung câu hỏi (Với Điền khuyết, dùng dấu ___ cho mỗi chỗ trống):", key=f"{key_prefix}_qtxt")
+
     if qt == "Trắc nghiệm 4 lựa chọn":
         qsc = st.number_input("Điểm:", 0.1, 10.0, 0.25, 0.05, key=f"{key_prefix}_qsc_tn")
         ca, cb = st.columns(2)
@@ -241,7 +270,8 @@ def render_exam_creator(creator_name, allowed_subjects=None, key_prefix="adm"):
         cr = st.selectbox("Đáp án đúng:", ["A", "B", "C", "D"], key=f"{key_prefix}_cr")
         if st.button("➕ Thêm TN", key=f"{key_prefix}_add_tn") and qtxt:
             st.session_state[state_q_key].append({"type": "TN", "text": qtxt, "score": qsc, "options": {"A": oa, "B": ob, "C": oc, "D": od}, "correct": cr})
-            st.success("Đã thêm câu TN!")
+            st.success("Đã thêm câu Trắc nghiệm!")
+
     elif qt == "Trắc nghiệm Đúng/Sai (4 ý)":
         subs, ans_ds = {}, {}
         for k in ["a", "b", "c", "d"]:
@@ -250,13 +280,43 @@ def render_exam_creator(creator_name, allowed_subjects=None, key_prefix="adm"):
             ans_ds[k] = c_2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], key=f"{key_prefix}_nda_{k}")
         if st.button("➕ Thêm Đ/S", key=f"{key_prefix}_add_ds") and qtxt:
             st.session_state[state_q_key].append({"type": "DS", "text": qtxt, "score": 1.0, "sub_questions": subs, "answers": ans_ds})
-            st.success("Đã thêm câu Đ/S!")
+            st.success("Đã thêm câu Đúng/Sai!")
+
+    elif qt == "Ghép đôi (Nối cột)":
+        qsc = st.number_input("Tổng điểm câu ghép đôi:", 0.25, 10.0, 1.0, 0.25, key=f"{key_prefix}_qsc_gd")
+        st.caption("Nhập 4 cặp nội dung tương ứng đúng (Khi thi hệ thống sẽ tự xáo trộn cột phải):")
+        pairs_list = []
+        for idx_p in range(1, 5):
+            cg1, cg2 = st.columns(2)
+            l_txt = cg1.text_input(f"Cột trái {idx_p}:", key=f"{key_prefix}_gdl_{idx_p}").strip()
+            r_txt = cg2.text_input(f"Cột phải tương ứng {idx_p}:", key=f"{key_prefix}_gdr_{idx_p}").strip()
+            if l_txt or r_txt:
+                pairs_list.append({"left": l_txt, "right": r_txt})
+        if st.button("➕ Thêm câu Ghép đôi", key=f"{key_prefix}_add_gd") and qtxt and len(pairs_list) >= 2:
+            st.session_state[state_q_key].append({"type": "GD", "text": qtxt, "score": qsc, "pairs": pairs_list})
+            st.success("Đã thêm câu Ghép đôi!")
+
+    elif qt == "Điền khuyết":
+        qsc = st.number_input("Tổng điểm câu điền khuyết:", 0.25, 10.0, 0.5, 0.25, key=f"{key_prefix}_qsc_dk")
+        dk_ans = st.text_input("Đáp án cho các chỗ trống theo thứ tự (cách nhau bởi dấu phẩy):", placeholder="VD: Hà Nội, Bắc", key=f"{key_prefix}_dk_ans")
+        if st.button("➕ Thêm câu Điền khuyết", key=f"{key_prefix}_add_dk") and qtxt and dk_ans:
+            blanks = [x.strip() for x in dk_ans.replace(";", ",").split(",") if x.strip()]
+            st.session_state[state_q_key].append({"type": "DK", "text": qtxt, "score": qsc, "blanks": blanks})
+            st.success(f"Đã thêm câu Điền khuyết ({len(blanks)} chỗ trống)!")
+
+    elif qt == "Trả lời ngắn":
+        qsc = st.number_input("Điểm câu trả lời ngắn:", 0.25, 10.0, 0.5, 0.25, key=f"{key_prefix}_qsc_tln")
+        tln_ans = st.text_input("Đáp án đúng (Nếu có nhiều cách viết đúng, ngăn cách bằng dấu ;):", placeholder="VD: 8; 8 bit", key=f"{key_prefix}_tln_ans")
+        if st.button("➕ Thêm câu Trả lời ngắn", key=f"{key_prefix}_add_tln") and qtxt and tln_ans:
+            st.session_state[state_q_key].append({"type": "TLN", "text": qtxt, "score": qsc, "answer": tln_ans.strip()})
+            st.success("Đã thêm câu Trả lời ngắn!")
+
     else:
         qsc = st.number_input("Điểm tối đa:", 0.25, 10.0, 2.0, 0.25, key=f"{key_prefix}_qsc_tl")
-        rb = st.text_area("Đáp án mẫu AI:", key=f"{key_prefix}_rb")
-        if st.button("➕ Thêm TL", key=f"{key_prefix}_add_tl") and qtxt:
+        rb = st.text_area("Đáp án mẫu / Tiêu chí AI:", key=f"{key_prefix}_rb")
+        if st.button("➕ Thêm Tự luận", key=f"{key_prefix}_add_tl") and qtxt:
             st.session_state[state_q_key].append({"type": "TL", "text": qtxt, "score": qsc, "rubric": rb})
-            st.success("Đã thêm câu TL!")
+            st.success("Đã thêm câu Tự luận!")
 
     st.info(f"Số câu hỏi trong đề đang soạn: **{len(st.session_state[state_q_key])} câu**")
     if st.button("💾 LƯU ĐỀ THI LÊN HỆ THỐNG", type="primary", key=f"{key_prefix}_save_ex"):
@@ -267,6 +327,59 @@ def render_exam_creator(creator_name, allowed_subjects=None, key_prefix="adm"):
             save_exam_item(ma_de, khoi_sel, mon_sel, ex_name, creator_name, {"duration": int(ex_time), "questions": st.session_state[state_q_key]})
             st.session_state[state_q_key] = []
             st.success(f"Đã lưu đề '{ex_name}' (Khối {khoi_sel} - Môn {mon_sel})!")
+
+def render_exam_editor(exams_dict, key_prefix="adm"):
+    if not exams_dict:
+        st.info("Chưa có đề thi nào để chỉnh sửa.")
+        return
+    edn = st.selectbox("Chọn đề cần sửa:", list(exams_dict.keys()), key=f"{key_prefix}_sel_sua")
+    raw_ex = exams_dict[edn]
+    new_dur = st.number_input("Thời gian làm bài (phút):", 1, 180, int(raw_ex.get("duration", 15)), key=f"{key_prefix}_dur_{edn}")
+    if st.button("🗑️ Xóa đề thi này", key=f"{key_prefix}_del_ex"):
+        get_db().table("exams").delete().eq("MaDe", edn).execute()
+        st.rerun()
+    up_q = []
+    for i, q in enumerate(raw_ex.get("questions", [])):
+        nt = st.text_area(f"Câu {i+1} ({q['type']}):", q["text"], key=f"{key_prefix}_t_{edn}_{i}")
+        if q["type"] == "TN":
+            ns = st.number_input(f"Điểm câu {i+1}:", 0.1, 10.0, float(q["score"]), 0.05, key=f"{key_prefix}_s_{edn}_{i}")
+            ca, cb = st.columns(2)
+            na, nb = ca.text_input("A:", q["options"]["A"], key=f"{key_prefix}_a_{edn}_{i}"), cb.text_input("B:", q["options"]["B"], key=f"{key_prefix}_b_{edn}_{i}")
+            nc, nd = ca.text_input("C:", q["options"]["C"], key=f"{key_prefix}_c_{edn}_{i}"), cb.text_input("D:", q["options"]["D"], key=f"{key_prefix}_d_{edn}_{i}")
+            ncr = st.selectbox("Đúng:", ["A", "B", "C", "D"], index=["A", "B", "C", "D"].index(q["correct"]), key=f"{key_prefix}_cr_{edn}_{i}")
+            up_q.append({"type": "TN", "text": nt, "score": ns, "options": {"A": na, "B": nb, "C": nc, "D": nd}, "correct": ncr})
+        elif q["type"] == "DS":
+            nsubs, nans = {}, {}
+            for k in ["a", "b", "c", "d"]:
+                c_1, c_2 = st.columns([3, 1])
+                nsubs[k] = c_1.text_input(f"Ý {k}):", q["sub_questions"][k], key=f"{key_prefix}_eds_{edn}_{i}_{k}")
+                is_dung = any(x in str(q["answers"].get(k, "")).upper() for x in ["ĐÚNG", "DUNG", "TRUE"]) or str(q["answers"].get(k, "")).strip().upper() in ["Đ", "D"]
+                nans[k] = c_2.selectbox(f"Đáp án {k}):", ["Đúng", "Sai"], index=0 if is_dung else 1, key=f"{key_prefix}_eda_{edn}_{i}_{k}")
+            up_q.append({"type": "DS", "text": nt, "score": 1.0, "sub_questions": nsubs, "answers": nans})
+        elif q["type"] == "GD":
+            ns = st.number_input(f"Điểm câu {i+1}:", 0.1, 10.0, float(q["score"]), 0.1, key=f"{key_prefix}_s_{edn}_{i}")
+            new_pairs = []
+            for idx_p, pr in enumerate(q.get("pairs", [])):
+                cg1, cg2 = st.columns(2)
+                nl = cg1.text_input(f"Trái {idx_p+1}:", pr.get("left", ""), key=f"{key_prefix}_gdl_{edn}_{i}_{idx_p}")
+                nr = cg2.text_input(f"Phải {idx_p+1}:", pr.get("right", ""), key=f"{key_prefix}_gdr_{edn}_{i}_{idx_p}")
+                new_pairs.append({"left": nl, "right": nr})
+            up_q.append({"type": "GD", "text": nt, "score": ns, "pairs": new_pairs})
+        elif q["type"] == "DK":
+            ns = st.number_input(f"Điểm câu {i+1}:", 0.1, 10.0, float(q["score"]), 0.1, key=f"{key_prefix}_s_{edn}_{i}")
+            nb_str = st.text_input("Các đáp án điền khuyết (cách nhau dấu phẩy):", ", ".join(q.get("blanks", [])), key=f"{key_prefix}_dk_{edn}_{i}")
+            up_q.append({"type": "DK", "text": nt, "score": ns, "blanks": [x.strip() for x in nb_str.split(",") if x.strip()]})
+        elif q["type"] == "TLN":
+            ns = st.number_input(f"Điểm câu {i+1}:", 0.1, 10.0, float(q["score"]), 0.1, key=f"{key_prefix}_s_{edn}_{i}")
+            na_str = st.text_input("Đáp án trả lời ngắn:", q.get("answer", ""), key=f"{key_prefix}_tln_{edn}_{i}")
+            up_q.append({"type": "TLN", "text": nt, "score": ns, "answer": na_str.strip()})
+        else:
+            ns = st.number_input(f"Điểm câu {i+1}:", 0.25, 10.0, float(q["score"]), 0.25, key=f"{key_prefix}_s_{edn}_{i}")
+            nrb = st.text_area("Tiêu chí AI:", q.get("rubric", ""), key=f"{key_prefix}_rb_{edn}_{i}")
+            up_q.append({"type": "TL", "text": nt, "score": ns, "rubric": nrb})
+    if st.button("💾 LƯU THAY ĐỔI ĐỀ", type="primary", key=f"{key_prefix}_save_ed"):
+        save_exam_item(edn, raw_ex["khoi"], raw_ex["mon"], raw_ex["tende"], raw_ex["nguoitao"], {"duration": int(new_dur), "questions": up_q})
+        st.success("Đã cập nhật đề thi!")
 
 st.sidebar.title("🏫 Hệ Thống Thi Trực Tuyến")
 role = st.sidebar.radio("Chọn vai trò truy cập:", ["Học sinh làm bài", "Giáo viên bộ môn", "Quản trị viên"])
@@ -414,7 +527,8 @@ if role == "Quản trị viên":
 
         with t_sua:
             st.subheader("✏️ Chỉnh Sửa / Xóa Đề Kiểm Tra")
-            exams = load_exams()
+            render_exam_editor(load_exams(), key_prefix="adm")
+
             if exams:
                 edn = st.selectbox("Chọn đề cần sửa:", list(exams.keys()), key="adm_sel_sua")
                 raw_ex = exams[edn]
@@ -565,6 +679,8 @@ elif role == "Giáo viên bộ môn":
         with gt2:
             exams = load_exams()
             my_exams = {k: v for k, v in exams.items() if v.get("mon") in mon_list}
+         render_exam_editor(my_exams, key_prefix="gv")
+
             if my_exams:
                 edn = st.selectbox("Chọn đề sửa:", list(my_exams.keys()), key="gv_sel_sua")
                 raw_ex = my_exams[edn]
@@ -809,6 +925,25 @@ elif role == "Học sinh làm bài":
                                     ct.write(f"**{k})** {q['sub_questions'][k]}")
                                     sa[k] = cr.radio(f"{k}", ["Đúng", "Sai"], key=f"q_{i}_{k}", index=None, horizontal=True, label_visibility="collapsed", disabled=is_locked)
                                 ans_map[i] = sa
+                            elif q["type"] == "GD":
+                                pairs = q.get("pairs", [])
+                                right_opts = ["-- Chọn đáp án nối --"] + sorted([p["right"] for p in pairs if p.get("right")])
+                                gd_ans = {}
+                                for idx_p, pr in enumerate(pairs):
+                                    cg1, cg2 = st.columns(2)
+                                    cg1.write(f"**{idx_p+1}.** {pr['left']}")
+                                    gd_ans[idx_p] = cg2.selectbox(f"Nối mục {idx_p+1}:", right_opts, key=f"q_{i}_gd_{idx_p}", label_visibility="collapsed", disabled=is_locked)
+                                ans_map[i] = gd_ans
+                            elif q["type"] == "DK":
+                                blanks = q.get("blanks", [])
+                                dk_ans = []
+                                cols_dk = st.columns(max(1, len(blanks)))
+                                for idx_b in range(len(blanks)):
+                                    val_b = cols_dk[idx_b].text_input(f"Chỗ trống ({idx_b+1}):", key=f"q_{i}_dk_{idx_b}", disabled=is_locked)
+                                    dk_ans.append(val_b)
+                                ans_map[i] = dk_ans
+                            elif q["type"] == "TLN":
+                                ans_map[i] = st.text_input("Nhập câu trả lời ngắn:", key=f"q_{i}_tln", disabled=is_locked)
                             else:
                                 ans_map[i] = st.text_area("Trả lời:", key=f"q_{i}", disabled=is_locked)
 
@@ -845,6 +980,24 @@ elif role == "Học sinh làm bài":
                                     syd = sum(1 for k in ["a", "b", "c", "d"] if a.get(k) == q["answers"][k])
                                     d_tn += b_ds[syd]
                                     ct_list.append(f"Câu {i+1} (Đ/S): Đúng {syd}/4 ý (+{b_ds[syd]}đ)")
+                                elif q["type"] == "GD":
+                                    pairs = q.get("pairs", [])
+                                    dung_gd = sum(1 for idx_p, pr in enumerate(pairs) if str(a.get(idx_p, "")).strip() == str(pr.get("right", "")).strip())
+                                    diem_gd = round(float(q["score"]) * (dung_gd / len(pairs)), 2) if pairs else 0.0
+                                    d_tn += diem_gd
+                                    ct_list.append(f"Câu {i+1} (Ghép đôi): Đúng {dung_gd}/{len(pairs)} cặp (+{diem_gd}đ)")
+                                elif q["type"] == "DK":
+                                    blanks = q.get("blanks", [])
+                                    dung_dk = sum(1 for idx_b, ans_b in enumerate(blanks) if idx_b < len(a) and str(a[idx_b]).strip().lower() == str(ans_b).strip().lower())
+                                    diem_dk = round(float(q["score"]) * (dung_dk / len(blanks)), 2) if blanks else 0.0
+                                    d_tn += diem_dk
+                                    ct_list.append(f"Câu {i+1} (Điền khuyết): Điền {a} | Đúng {dung_dk}/{len(blanks)} chỗ (+{diem_dk}đ)")
+                                elif q["type"] == "TLN":
+                                    valid_ans = [x.strip().lower() for x in str(q.get("answer", "")).split(";") if x.strip()]
+                                    dung_tln = str(a).strip().lower() in valid_ans
+                                    diem_tln = float(q["score"]) if dung_tln else 0.0
+                                    d_tn += diem_tln
+                                    ct_list.append(f"Câu {i+1} (Trả lời ngắn): '{a}' -> {'Đúng' if dung_tln else 'Sai'} (+{diem_tln}đ)")
                                 else:
                                     sc, fb = grade_ai(q["text"], q["rubric"], q["score"], a)
                                     d_tl += sc
