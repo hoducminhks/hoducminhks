@@ -353,19 +353,33 @@ if role == "Quản trị viên":
 
         with t_gv:
             st.subheader("👩‍🏫 Quản Lý Tài Khoản Giáo Viên Bộ Môn")
-            cg1, cg2, cg3, cg4 = st.columns(4)
-            gv_tk = cg1.text_input("Tên đăng nhập (VD: minh_tin):", key="gv_tk").strip()
-            gv_ten = cg2.text_input("Họ và tên GV:", key="gv_ten").strip()
-            gv_mk = cg3.text_input("Mật khẩu:", value="123456", key="gv_mk").strip()
-            gv_mon = cg4.text_input("Môn phụ trách (cách nhau dấu phẩy):", placeholder="VD: Tin học, Toán", key="gv_mon").strip()
-            if st.button("➕ Thêm / Cập nhật Giáo viên", type="primary"):
-                if gv_tk and gv_ten and gv_mon:
+            
+            def handle_save_gv():
+                tk = st.session_state.get("gv_tk", "").strip()
+                ten = st.session_state.get("gv_ten", "").strip()
+                mk = st.session_state.get("gv_mk", "123456").strip() or "123456"
+                mon = st.session_state.get("gv_mon", "").strip()
+                if tk and ten and mon:
                     df_gv = load_df("teachers", ["TaiKhoan", "HoTen", "MatKhau", "MonDay"])
-                    df_gv = df_gv[df_gv["TaiKhoan"] != gv_tk]
-                    new_gv = pd.DataFrame([{"TaiKhoan": gv_tk, "HoTen": gv_ten, "MatKhau": gv_mk or "123456", "MonDay": gv_mon}])
+                    df_gv = df_gv[df_gv["TaiKhoan"] != tk]
+                    new_gv = pd.DataFrame([{"TaiKhoan": tk, "HoTen": ten, "MatKhau": mk, "MonDay": mon}])
                     save_df("teachers", pd.concat([df_gv, new_gv], ignore_index=True))
-                    st.success(f"Đã lưu tài khoản giáo viên {gv_ten}!")
-                    st.rerun()
+                    st.session_state["gv_tk"] = ""
+                    st.session_state["gv_ten"] = ""
+                    st.session_state["gv_mon"] = ""
+                    st.session_state["gv_msg"] = f"Đã lưu tài khoản giáo viên {ten}!"
+
+            cg1, cg2, cg3, cg4 = st.columns([2, 2.5, 1.8, 3.2])
+            cg1.text_input("Tên đăng nhập (VD: minh_tin):", key="gv_tk")
+            cg2.text_input("Họ và tên GV:", key="gv_ten")
+            cg3.text_input("Mật khẩu:", value="123456", key="gv_mk")
+            cg4.text_input("Môn phụ trách (cách nhau dấu phẩy):", placeholder="VD: Tin học, Toán", key="gv_mon")
+            
+            st.button("➕ Thêm / Cập nhật Giáo viên", type="primary", on_click=handle_save_gv)
+            if st.session_state.get("gv_msg"):
+                st.success(st.session_state["gv_msg"])
+                st.session_state["gv_msg"] = ""
+
 
             st.divider()
             df_gv_all = load_df("teachers", ["TaiKhoan", "HoTen", "MatKhau", "MonDay"])
