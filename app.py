@@ -785,6 +785,7 @@ elif role == "Học sinh làm bài":
                         st.session_state.exam_submitted = False
                         st.session_state.confirm_submit = False
                         st.session_state.graded_done = False
+                        st.session_state["max_v"] = 0
                         st.rerun()
                 else:
                     ma_de_chon = st.session_state.current_ma_de
@@ -812,9 +813,11 @@ elif role == "Học sinh làm bài":
                             document.getElementById('v_p').innerText = v * 2;
                             if (v > 0) document.getElementById('wb').style.display = 'block';
                             const inp = pD.querySelector('input[aria-label="V_TRACKER"]');
-                            if (inp) {
-                                Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(inp, v.toString());
+                            if (inp && inp.value !== v.toString()) {
+                                const nativeSetter = Object.getOwnPropertyDescriptor(pW.HTMLInputElement.prototype, 'value').set;
+                                nativeSetter.call(inp, v.toString());
                                 inp.dispatchEvent(new Event('input', { bubbles: true }));
+                                inp.dispatchEvent(new Event('change', { bubbles: true }));
                             }
                         }
                         if (pW._vh) pD.removeEventListener("visibilitychange", pW._vh);
@@ -824,8 +827,10 @@ elif role == "Học sinh làm bài":
                                 sync();
                             }
                         };
-                        pD.addEventListener("visibilitychange", pW._vh); sync();
+                        pD.addEventListener("visibilitychange", pW._vh);
+                        sync();
                         setInterval(() => {
+                            sync();
                             if (s > 0) s--;
                             let m = Math.floor(s/60), sc = s%60;
                             document.getElementById('timer').innerText = (m<10?'0':'')+m+':'+(sc<10?'0':'')+sc;
@@ -837,8 +842,11 @@ elif role == "Học sinh làm bài":
                     </script>
                     """.replace("SID_VAL", sid).replace("REM_VAL", str(rem))
                     components.html(html_code, height=95)
-                    v_str = st.text_input("V_TRACKER", value="0", label_visibility="collapsed")
+
+                    v_str = st.text_input("V_TRACKER", key=f"v_trk_{sid}", label_visibility="collapsed")
                     st.markdown("<style>div[data-testid='stTextInput']:has(input[aria-label='V_TRACKER']){display:none !important;}</style>", unsafe_allow_html=True)
+                    if str(v_str).isdigit() and int(v_str) > st.session_state.get("max_v", 0):
+                        st.session_state["max_v"] = int(v_str)
 
                     is_locked = st.session_state.get("exam_submitted", False)
                     confirm_step = st.session_state.get("confirm_submit", False)
@@ -938,7 +946,7 @@ elif role == "Học sinh làm bài":
                                     fbs.append(f"Câu {i+1}: {fb} ({sc}đ)")
                                     ct_list.append(f"Câu {i+1} (TL - {sc}đ): {a}\nAI: {fb}")
 
-                            slt = int(v_str) if v_str.isdigit() else 0
+                            slt = max(int(v_str) if str(v_str).isdigit() else 0, st.session_state.get("max_v", 0))
                             dt = slt * 2.0
                             d_tn = round(d_tn, 2)
                             tong = max(0.0, round(d_tn + d_tl - dt, 2))
