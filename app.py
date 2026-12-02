@@ -382,6 +382,7 @@ def render_exam_editor(exams_dict, key_prefix="adm"):
         st.success("Đã cập nhật đề thi!")
 
 st.sidebar.title("🏫 Hệ Thống Thi Trực Tuyến")
+st.sidebar.title("Xây dựng và phát triển bởi Hồ Đức Minh")
 role = st.sidebar.radio("Chọn vai trò truy cập:", ["Học sinh làm bài", "Giáo viên bộ môn", "Quản trị viên"])
 
 st.sidebar.divider()
